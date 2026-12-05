@@ -1,27 +1,75 @@
 "use client";
 
+import { UserPlusIcon, UsersIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Header } from "./Header";
 import { PeopleList } from "./PeopleList";
+import {
+  type FormTarget,
+  PersonForm,
+  type Relation,
+  type RelativeChoice,
+} from "./PersonForm";
 import { PersonPanel } from "./PersonPanel";
 import { TimelineChart } from "./TimelineChart";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
-import { useHydrated, useLocale, useMediaQuery, useT } from "@/lib/i18n";
+import { useMediaQuery, useT } from "@/lib/i18n";
 import { buildRelations, layoutTimeline } from "@/lib/layout";
-import { sampleTree } from "@/lib/sample-data";
+import type { PersonDraft } from "@/lib/supabase/data";
+import type { Person, TreeData } from "@/lib/types";
 
 type ViewId = "timeline" | "people";
 
-function Workspace() {
+/**
+ * Changes a person with edit rights can make. Saving resolves to the saved
+ * person's id, or null when it failed; the others to whether they worked.
+ */
+export type TreeEditor = {
+  savePerson: (id: string | null, draft: PersonDraft) => Promise<string | null>;
+  saveRelative: (
+    of: Person,
+    relation: Relation,
+    choice: RelativeChoice,
+  ) => Promise<string | null>;
+  deletePerson: (id: string) => Promise<boolean>;
+  unlinkParent: (childId: string, parentId: string) => Promise<boolean>;
+  unlinkPartnership: (partnershipId: string) => Promise<boolean>;
+};
+
+export function TreeWorkspace({
+  tree,
+  editor,
+  title,
+  actions,
+  notice,
+}: {
+  tree: TreeData;
+  /** Left out when the tree is read-only. */
+  editor?: TreeEditor;
+  /** Shown beside the app name, such as the tree menu. */
+  title?: React.ReactNode;
+  /** Shown in the app bar after the add button, such as the account menu. */
+  actions?: React.ReactNode;
+  /** A strip under the app bar. */
+  notice?: React.ReactNode;
+}) {
   const t = useT();
-  const locale = useLocale();
   const wide = useMediaQuery("(min-width: 768px)");
   // Phones open on the list; larger screens open on the timeline.
   const [chosenView, setChosenView] = useState<ViewId | null>(null);
   const view = chosenView ?? (wide ? "timeline" : "people");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [form, setForm] = useState<FormTarget | null>(null);
 
-  const tree = useMemo(() => sampleTree(locale), [locale]);
   const relations = useMemo(() => buildRelations(tree), [tree]);
   const layout = useMemo(
     () => layoutTimeline(tree, new Date().getFullYear()),
@@ -33,57 +81,145 @@ function Workspace() {
   );
   const selected = selectedId ? layout.byId.get(selectedId) : undefined;
 
+  // For a new relative: who may not be picked, and who the other parent may be.
+  const relativeOf = form?.kind === "relative" ? form.of.id : null;
+  const excludedIds = relativeOf
+    ? [
+        relativeOf,
+        ...(relations.parents.get(relativeOf) ?? []),
+        ...(relations.children.get(relativeOf) ?? []),
+        ...(relations.partners.get(relativeOf) ?? []),
+      ]
+    : [];
+  const partnerIds = relativeOf
+    ? (relations.partners.get(relativeOf) ?? [])
+    : [];
+
+  const addButton = editor && (
+    <Button onClick={() => setForm({ kind: "create" })}>
+      <UserPlusIcon data-icon="inline-start" />
+      {t.addPerson}
+    </Button>
+  );
+
   return (
     <Tabs
       value={view}
       onValueChange={(next: ViewId) => setChosenView(next)}
       className="min-h-0 flex-1 gap-0"
     >
-      <Header />
-      <p className="border-b bg-muted/50 px-4 py-1.5 text-xs text-muted-foreground">
-        {t.sampleNotice}
-      </p>
+      <Header
+        title={title}
+        actions={
+          <>
+            {tree.people.length > 0 && editor && (
+              <Button
+                onClick={() => setForm({ kind: "create" })}
+                aria-label={t.addPerson}
+              >
+                <UserPlusIcon data-icon="inline-start" />
+                <span className="hidden lg:inline">{t.addPerson}</span>
+              </Button>
+            )}
+            {actions}
+          </>
+        }
+      />
+      {notice && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-muted/50 px-4 py-1.5 text-xs text-muted-foreground">
+          {notice}
+        </div>
+      )}
       <main className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <TabsContent value="timeline" className="flex min-h-0 min-w-0">
-          <TimelineChart
-            layout={layout}
-            relations={relations}
-            partnerships={tree.partnerships}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-          />
-        </TabsContent>
-        <TabsContent value="people" className="flex min-h-0 min-w-0">
-          <PeopleList
-            people={tree.people}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-          />
-        </TabsContent>
+        {tree.people.length === 0 ? (
+          <Empty className="flex-1">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <UsersIcon />
+              </EmptyMedia>
+              <EmptyTitle>{t.noPeopleTitle}</EmptyTitle>
+              <EmptyDescription>
+                {editor ? t.noPeopleIntro : t.noPeopleViewer}
+              </EmptyDescription>
+            </EmptyHeader>
+            {addButton && <EmptyContent>{addButton}</EmptyContent>}
+          </Empty>
+        ) : (
+          <>
+            <TabsContent value="timeline" className="flex min-h-0 min-w-0">
+              <TimelineChart
+                layout={layout}
+                relations={relations}
+                partnerships={tree.partnerships}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+              />
+            </TabsContent>
+            <TabsContent value="people" className="flex min-h-0 min-w-0">
+              <PeopleList
+                people={tree.people}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+              />
+            </TabsContent>
+          </>
+        )}
         {selected && (
           <PersonPanel
             row={selected}
             people={people}
             relations={relations}
+            editor={
+              editor && {
+                onEdit: () =>
+                  setForm({ kind: "edit", person: selected.person }),
+                onAddRelative: (relation) =>
+                  setForm({ kind: "relative", of: selected.person, relation }),
+                onUnlinkParent: editor.unlinkParent,
+                onUnlinkPartner: (otherId) => {
+                  const id = selected.person.id;
+                  for (const p of tree.partnerships) {
+                    if (
+                      (p.a === id && p.b === otherId) ||
+                      (p.b === id && p.a === otherId)
+                    ) {
+                      void editor.unlinkPartnership(p.id);
+                    }
+                  }
+                },
+              }
+            }
             onSelect={setSelectedId}
             onClose={() => setSelectedId(null)}
           />
         )}
       </main>
+      {editor && (
+        <PersonForm
+          target={form}
+          onOpenChange={(open) => {
+            if (!open) setForm(null);
+          }}
+          people={tree.people}
+          partnerIds={partnerIds}
+          excludedIds={excludedIds}
+          onSave={async (id, draft) => {
+            const saved = await editor.savePerson(id, draft);
+            if (saved) setSelectedId(saved);
+            return saved !== null;
+          }}
+          onSaveRelative={async (of, relation, choice) => {
+            const saved = await editor.saveRelative(of, relation, choice);
+            if (saved) setSelectedId(saved);
+            return saved !== null;
+          }}
+          onDelete={async (id) => {
+            const ok = await editor.deletePerson(id);
+            if (ok) setSelectedId(null);
+            return ok;
+          }}
+        />
+      )}
     </Tabs>
   );
-}
-
-export function TreeWorkspace() {
-  const hydrated = useHydrated();
-  // The workspace depends on the browser (language, screen size, today's date),
-  // so it renders only once the page is live.
-  if (!hydrated) {
-    return (
-      <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-        Banyan
-      </div>
-    );
-  }
-  return <Workspace />;
 }

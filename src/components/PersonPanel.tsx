@@ -1,10 +1,29 @@
 "use client";
 
-import { InfoIcon, XIcon } from "lucide-react";
+import {
+  InfoIcon,
+  PencilIcon,
+  UnlinkIcon,
+  UserPlusIcon,
+  XIcon,
+} from "lucide-react";
 import { PersonItem } from "./PersonItem";
+import type { Relation } from "./PersonForm";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { formatDate, fullName, useT } from "@/lib/i18n";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { displayName, fill, formatDate, fullName, useT } from "@/lib/i18n";
 import type { Relations, Row } from "@/lib/layout";
 import type { Person } from "@/lib/types";
 
@@ -16,16 +35,27 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** What a person who may change the tree can do from the card. */
+export type PanelEditor = {
+  onEdit: () => void;
+  onAddRelative: (relation: Relation) => void;
+  onUnlinkParent: (childId: string, parentId: string) => void;
+  onUnlinkPartner: (otherId: string) => void;
+};
+
 export function PersonPanel({
   row,
   people,
   relations,
+  editor,
   onSelect,
   onClose,
 }: {
   row: Row;
   people: Map<string, Person>;
   relations: Relations;
+  /** Left out when the tree is read-only. */
+  editor?: PanelEditor;
   onSelect: (id: string) => void;
   onClose: () => void;
 }) {
@@ -39,7 +69,11 @@ export function PersonPanel({
     }
   }
 
-  const group = (title: string, ids: string[]) =>
+  const group = (
+    title: string,
+    ids: string[],
+    onUnlink?: (otherId: string) => void,
+  ) =>
     ids.length > 0 && (
       <section>
         <SectionTitle>{title}</SectionTitle>
@@ -47,9 +81,29 @@ export function PersonPanel({
           {ids.map((id) => {
             const other = people.get(id);
             if (!other) return null;
+            const label = fill(t.removeLink, { name: displayName(other, t) });
             return (
-              <li key={id}>
-                <PersonItem person={other} onSelect={onSelect} />
+              <li key={id} className="flex items-center gap-1">
+                <div className="min-w-0 flex-1">
+                  <PersonItem person={other} onSelect={onSelect} />
+                </div>
+                {onUnlink && (
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={label}
+                          onClick={() => onUnlink(id)}
+                        />
+                      }
+                    >
+                      <UnlinkIcon />
+                    </TooltipTrigger>
+                    <TooltipContent>{label}</TooltipContent>
+                  </Tooltip>
+                )}
               </li>
             );
           })}
@@ -57,15 +111,17 @@ export function PersonPanel({
       </section>
     );
 
+  const name = fullName(p) || t.unnamed;
+
   return (
     <aside
-      aria-label={fullName(p)}
+      aria-label={name}
       className="flex max-h-[60dvh] w-full shrink-0 flex-col gap-4 overflow-y-auto border-t bg-card p-4 text-card-foreground md:max-h-none md:w-80 md:border-t-0 md:border-l"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="font-heading text-lg leading-snug font-semibold">
-            {fullName(p)}
+            {name}
           </h2>
           {p.maidenName && (
             <p className="text-sm text-muted-foreground">
@@ -83,6 +139,51 @@ export function PersonPanel({
           <XIcon />
         </Button>
       </div>
+
+      {editor && (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={editor.onEdit}>
+            <PencilIcon data-icon="inline-start" />
+            {t.editPerson}
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<Button variant="outline" size="sm" />}
+            >
+              <UserPlusIcon data-icon="inline-start" />
+              {t.addRelative}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-auto min-w-44">
+              <DropdownMenuGroup>
+                <DropdownMenuItem
+                  onClick={() => editor.onAddRelative("parent")}
+                >
+                  {t.addParent}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => editor.onAddRelative("partner")}
+                >
+                  {t.addPartner}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => editor.onAddRelative("child")}>
+                  {t.addChild}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={parents.length === 0}
+                  onClick={() => editor.onAddRelative("sibling")}
+                >
+                  <span className="flex flex-col">
+                    {t.addSibling}
+                    {parents.length === 0 && (
+                      <span className="text-xs">{t.siblingNeedsParent}</span>
+                    )}
+                  </span>
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      )}
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted-foreground">{t.born}</dt>
@@ -106,9 +207,21 @@ export function PersonPanel({
         </Alert>
       )}
 
-      {group(t.parents, parents)}
-      {group(t.partners, relations.partners.get(p.id) ?? [])}
-      {group(t.children, relations.children.get(p.id) ?? [])}
+      {group(
+        t.parents,
+        parents,
+        editor && ((id) => editor.onUnlinkParent(p.id, id)),
+      )}
+      {group(
+        t.partners,
+        relations.partners.get(p.id) ?? [],
+        editor?.onUnlinkPartner,
+      )}
+      {group(
+        t.children,
+        relations.children.get(p.id) ?? [],
+        editor && ((id) => editor.onUnlinkParent(id, p.id)),
+      )}
       {group(t.siblings, [...siblings])}
 
       {p.notes && (

@@ -1,0 +1,222 @@
+import { createClient } from "./client";
+import type {
+  FuzzyDate,
+  Gender,
+  ParentKind,
+  Person,
+  TreeData,
+} from "@/lib/types";
+
+export type Role = "viewer" | "editor" | "owner";
+export type TreeSummary = { id: string; name: string; role: Role };
+
+/** A person as entered in the form, before it has an id. */
+export type PersonDraft = Omit<Person, "id">;
+
+let client: ReturnType<typeof createClient> | undefined;
+
+/** One shared browser client, created on first use. */
+export function supabase() {
+  client ??= createClient();
+  return client;
+}
+
+type DateColumns = { date: string | null; precision: string | null };
+
+function toColumns(d: FuzzyDate | undefined): DateColumns {
+  if (!d) return { date: null, precision: null };
+  const pad = (n: number, width = 2) => String(n).padStart(width, "0");
+  const exact = Boolean(d.month && d.day);
+  const precision = d.approx
+    ? "about"
+    : exact
+      ? "exact"
+      : d.month
+        ? "month"
+        : "year";
+  // Parts that are not known are stored as the first month or day.
+  const month = precision === "about" ? 1 : (d.month ?? 1);
+  const day = precision === "exact" ? (d.day ?? 1) : 1;
+  return {
+    date: `${pad(d.year, 4)}-${pad(month)}-${pad(day)}`,
+    precision,
+  };
+}
+
+function fromColumns(
+  date: string | null,
+  precision: string | null,
+): FuzzyDate | undefined {
+  if (!date) return undefined;
+  const [year, month, day] = date.split("-").map(Number);
+  if (precision === "about") return { year, approx: true };
+  if (precision === "exact") return { year, month, day };
+  if (precision === "month") return { year, month };
+  return { year };
+}
+
+function fail(error: { message: string } | null): void {
+  if (error) throw new Error(error.message);
+}
+
+export async function fetchTrees(userId: string): Promise<TreeSummary[]> {
+  const { data, error } = await supabase()
+    .from("tree_members")
+    .select("role, trees (id, name, created_at)")
+    .eq("user_id", userId);
+  fail(error);
+  type Joined = { id: string; name: string; created_at: string };
+  return (data ?? [])
+    .flatMap((row) => {
+      // The join comes back as one object or a one-item list by client version.
+      const tree = (Array.isArray(row.trees) ? row.trees[0] : row.trees) as
+        | Joined
+        | null
+        | undefined;
+      return tree ? [{ tree, role: row.role as Role }] : [];
+    })
+    .sort((a, b) => a.tree.created_at.localeCompare(b.tree.created_at))
+    .map(({ tree, role }) => ({ id: tree.id, name: tree.name, role }));
+}
+
+export async function createTree(name: string): Promise<TreeSummary> {
+  const { data, error } = await supabase()
+    .from("trees")
+    .insert({ name })
+    .select("id, name")
+    .single();
+  fail(error);
+  return { id: data!.id, name: data!.name, role: "owner" };
+}
+
+export async function fetchTree(treeId: string): Promise<TreeData> {
+  const db = supabase();
+  const [people, links, partnerships] = await Promise.all([
+    db.from("people").select("*").eq("tree_id", treeId).order("created_at"),
+    db.from("parent_links").select("*").eq("tree_id", treeId),
+    db.from("partnerships").select("*").eq("tree_id", treeId),
+  ]);
+  fail(people.error);
+  fail(links.error);
+  fail(partnerships.error);
+  return {
+    people: (people.data ?? []).map((r) => ({
+      id: r.id,
+      givenName: r.given_name,
+      patronymic: r.patronymic ?? undefined,
+      surname: r.surname,
+      maidenName: r.maiden_name ?? undefined,
+      gender: r.gender as Gender,
+      birth: fromColumns(r.birth_date, r.birth_precision),
+      death: fromColumns(r.death_date, r.death_precision),
+      birthPlace: r.birth_place ?? undefined,
+      living: r.is_living,
+      notes: r.notes ?? undefined,
+    })),
+    parentLinks: (links.data ?? []).map((r) => ({
+      childId: r.child_id,
+      parentId: r.parent_id,
+      kind: r.kind as ParentKind,
+    })),
+    partnerships: (partnerships.data ?? []).map((r) => ({
+      id: r.id,
+      a: r.person_a,
+      b: r.person_b,
+      kind: r.kind,
+      start: fromColumns(r.start_date, r.start_precision),
+      end: fromColumns(r.end_date, r.end_precision),
+    })),
+  };
+}
+
+function personColumns(p: PersonDraft) {
+  const birth = toColumns(p.birth);
+  const death = toColumns(p.living ? undefined : p.death);
+  const text = (s: string | undefined) => s?.trim() || null;
+  return {
+    given_name: p.givenName.trim(),
+    patronymic: text(p.patronymic),
+    surname: p.surname.trim(),
+    maiden_name: text(p.maidenName),
+    gender: p.gender,
+    birth_date: birth.date,
+    birth_precision: birth.precision,
+    birth_place: text(p.birthPlace),
+    death_date: death.date,
+    death_precision: death.precision,
+    is_living: p.living,
+    notes: text(p.notes),
+  };
+}
+
+export async function createPerson(
+  treeId: string,
+  draft: PersonDraft,
+): Promise<string> {
+  const { data, error } = await supabase()
+    .from("people")
+    .insert({ tree_id: treeId, ...personColumns(draft) })
+    .select("id")
+    .single();
+  fail(error);
+  return data!.id;
+}
+
+export async function updatePerson(id: string, draft: PersonDraft) {
+  const { error } = await supabase()
+    .from("people")
+    .update(personColumns(draft))
+    .eq("id", id);
+  fail(error);
+}
+
+/** Deletes the person; their links to relatives go with them. */
+export async function deletePerson(id: string) {
+  const { error } = await supabase().from("people").delete().eq("id", id);
+  fail(error);
+}
+
+export async function addParentLink(
+  treeId: string,
+  childId: string,
+  parentId: string,
+) {
+  const { error } = await supabase()
+    .from("parent_links")
+    .upsert(
+      { tree_id: treeId, child_id: childId, parent_id: parentId },
+      { onConflict: "child_id,parent_id", ignoreDuplicates: true },
+    );
+  fail(error);
+}
+
+export async function removeParentLink(childId: string, parentId: string) {
+  const { error } = await supabase()
+    .from("parent_links")
+    .delete()
+    .eq("child_id", childId)
+    .eq("parent_id", parentId);
+  fail(error);
+}
+
+export async function addPartnership(
+  treeId: string,
+  a: string,
+  b: string,
+  start: FuzzyDate | undefined,
+) {
+  const date = toColumns(start);
+  const { error } = await supabase().from("partnerships").insert({
+    tree_id: treeId,
+    person_a: a,
+    person_b: b,
+    start_date: date.date,
+    start_precision: date.precision,
+  });
+  fail(error);
+}
+
+export async function removePartnership(id: string) {
+  const { error } = await supabase().from("partnerships").delete().eq("id", id);
+  fail(error);
+}

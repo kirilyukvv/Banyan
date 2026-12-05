@@ -5,12 +5,18 @@ built for desktop first and also works on a phone.
 
 ## Status
 
-Early skeleton. The timeline, people list and person card work against a
-built-in sample family. Sign-in and saving to Supabase are not connected yet.
+You can create an account, sign in, create a family tree, and add, edit and
+delete people and the links between them (parents, partners, children and
+siblings). The data is saved in Supabase. The sign-in screen also opens a
+read-only sample family.
+
+Not built yet: inviting relatives, photos, change history, and import and
+export.
 
 ## Run locally
 
 ```bash
+cp .env.example .env.local
 npm install
 npm run dev
 ```
@@ -36,6 +42,9 @@ Add a component with `npx shadcn@latest add <name>`.
 - `src/lib/layout.ts`: turns a tree into timeline rows and estimates missing
   birth years from relatives.
 - `src/lib/i18n.tsx`: English and Russian text and the language switcher.
+- `src/lib/supabase/data.ts`: reading and saving trees, people and links.
+- `src/components/App.tsx`: sign-in state, the tree menu and saving changes.
+- `src/components/PersonForm.tsx`: the form for adding and editing a person.
 - `src/components/TimelineChart.tsx`: the pan-and-zoom timeline chart.
 - `supabase/migrations/0001_init.sql`: database tables and access rules
   (viewer, editor and owner roles per tree).

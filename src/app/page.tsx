@@ -1,5 +1,5 @@
-import { TreeWorkspace } from "@/components/TreeWorkspace";
+import { App } from "@/components/App";
 
 export default function Home() {
-  return <TreeWorkspace />;
+  return <App />;
 }
