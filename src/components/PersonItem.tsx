@@ -54,7 +54,7 @@ export function PersonItem({
         </ItemTitle>
       </ItemContent>
       <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-        {lifespan(person, t)}
+        {lifespan(person)}
       </span>
     </Item>
   );

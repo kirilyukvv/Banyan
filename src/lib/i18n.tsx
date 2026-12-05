@@ -502,7 +502,7 @@ export function formatDate(d: FuzzyDate | undefined, t: Dict): string {
   return d.approx ? `${t.about} ${text}` : text;
 }
 
-export function lifespan(p: Person, t: Dict): string {
+export function lifespan(p: Person): string {
   const year = (d: FuzzyDate | undefined) =>
     d ? `${d.approx ? "~" : ""}${d.year}` : "?";
   // A living person shows the birth year alone.

@@ -253,7 +253,7 @@ export function TimelineChart({
                 data-person={r.person.id}
                 tabIndex={0}
                 role="button"
-                aria-label={`${shortName(r.person)}, ${lifespan(r.person, t)}`}
+                aria-label={`${shortName(r.person)}, ${lifespan(r.person)}`}
                 aria-pressed={selected}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
@@ -381,7 +381,7 @@ export function TimelineChart({
                   fontSize="11"
                   className={selected ? undefined : "fill-muted-foreground"}
                 >
-                  {lifespan(r.person, t)}
+                  {lifespan(r.person)}
                 </tspan>
               </text>
             );

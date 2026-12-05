@@ -474,7 +474,7 @@ function FormBody({
   );
   const option = (p: Person) => ({
     value: p.id,
-    label: `${displayName(p, t)} · ${lifespan(p, t)}`,
+    label: `${displayName(p, t)} · ${lifespan(p)}`,
   });
   const whoItems = [
     { value: NEW, label: t.newPersonOption },
