@@ -186,10 +186,60 @@ export function MapView({
         });
       }
     }
-    return { spots, lands, fit };
+
+    // How far the map may be dragged: its edges never come inside the frame.
+    const [bx0, by0] = projection([middle - 179.9, 84]) ?? [0, 0];
+    const [bx1, by1] = projection([middle + 179.9, -60]) ?? [w, h];
+    const limits = {
+      minX: Math.min(0, w - (bx1 * fit.k + fit.tx)),
+      maxX: Math.max(0, -(bx0 * fit.k + fit.tx)),
+      minY: Math.min(0, h - (by1 * fit.k + fit.ty)),
+      maxY: Math.max(0, -(by0 * fit.k + fit.ty)),
+    };
+    return { spots, lands, fit, limits };
   }, [cities, homes, w, h]);
 
   const view = drawn.fit;
+
+  // Dragging slides the whole drawing. The offset is written straight to
+  // the SVG group, so a drag costs no re-render.
+  const layer = useRef<SVGGElement>(null);
+  const drag = useRef({ id: -1, x: 0, y: 0, dx: 0, dy: 0, moved: false });
+  useEffect(() => {
+    // A new drawing (other cities, another size) starts centred again.
+    drag.current.dx = 0;
+    drag.current.dy = 0;
+    layer.current?.removeAttribute("transform");
+  }, [drawn]);
+
+  const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (drag.current.id !== -1 || e.button !== 0) return;
+    Object.assign(drag.current, {
+      id: e.pointerId,
+      x: e.clientX - drag.current.dx,
+      y: e.clientY - drag.current.dy,
+      moved: false,
+    });
+  };
+  const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const d = drag.current;
+    if (e.pointerId !== d.id) return;
+    const { minX, maxX, minY, maxY } = drawn.limits;
+    const dx = Math.min(maxX, Math.max(minX, e.clientX - d.x));
+    const dy = Math.min(maxY, Math.max(minY, e.clientY - d.y));
+    if (!d.moved) {
+      // A press that barely moves is still a click on a city.
+      if (Math.hypot(dx - d.dx, dy - d.dy) < 5) return;
+      d.moved = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    d.dx = dx;
+    d.dy = dy;
+    layer.current?.setAttribute("transform", `translate(${dx} ${dy})`);
+  };
+  const onPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (e.pointerId === drag.current.id) drag.current.id = -1;
+  };
   const open = drawn.spots.find((s) => s.key === openKey);
 
   useEffect(() => {
@@ -237,102 +287,115 @@ export function MapView({
         ref={svgRef}
         role="group"
         aria-label={t.mapLabel}
-        className="block h-full w-full select-none"
+        className="block h-full w-full cursor-grab touch-none select-none active:cursor-grabbing"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        // The click that ends a drag must not open the city under it.
+        onClickCapture={(e) => {
+          if (drag.current.moved) {
+            drag.current.moved = false;
+            e.stopPropagation();
+          }
+        }}
       >
-        <g
-          transform={`translate(${view.tx} ${view.ty}) scale(${view.k})`}
-          strokeLinejoin="round"
-        >
-          {drawn.lands.map((land) => (
-            <path
-              key={land.id}
-              d={land.d}
-              vectorEffect="non-scaling-stroke"
-              className={
-                land.label
-                  ? "fill-timeline-bar stroke-timeline-bar-border"
-                  : "fill-muted stroke-border"
-              }
-            />
-          ))}
-        </g>
-
-        {/* Names of the countries that have relatives in them */}
-        {drawn.lands.map(
-          (land) =>
-            land.label &&
-            // A small country's name would sit under its own city: the city
-            // card names the country instead.
-            !drawn.spots.some(
-              (spot) =>
-                Math.abs(spot.x - (land.cx * view.k + view.tx)) < 90 &&
-                Math.abs(spot.y - (land.cy * view.k + view.ty)) < 20,
-            ) && (
-              <text
+        <g ref={layer}>
+          <g
+            transform={`translate(${view.tx} ${view.ty}) scale(${view.k})`}
+            strokeLinejoin="round"
+          >
+            {drawn.lands.map((land) => (
+              <path
                 key={land.id}
-                transform={at(land.cx, land.cy)}
-                textAnchor="middle"
-                dominantBaseline="central"
-                className="pointer-events-none fill-muted-foreground stroke-background text-[11px] font-medium tracking-wide uppercase [paint-order:stroke] [stroke-opacity:0.7] [stroke-width:3px]"
-              >
-                {land.label}
-              </text>
-            ),
-        )}
-
-        {drawn.spots.map((city) => {
-          const title =
-            city.names.length > 1 ? city.names.join(", ") : city.name;
-          const active =
-            city.key === openKey ||
-            city.people.some((p) => p.id === selectedId);
-          const count = fill(t.mapPeopleHere, {
-            n: String(city.people.length),
-          });
-          return (
-            <g
-              key={city.key}
-              transform={`translate(${city.x} ${city.y})`}
-              tabIndex={0}
-              role="button"
-              aria-label={`${title}. ${count}`}
-              aria-pressed={city.key === openKey}
-              onClick={() => setOpenKey(city.key)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setOpenKey(city.key);
-                }
-              }}
-              className="cursor-pointer outline-none [&:focus-visible>circle]:stroke-ring"
-            >
-              <circle
-                r={MARKER_R}
+                d={land.d}
+                vectorEffect="non-scaling-stroke"
                 className={
-                  active
-                    ? "fill-primary stroke-ring stroke-[3px]"
-                    : "fill-primary stroke-background stroke-2"
+                  land.label
+                    ? "fill-timeline-bar stroke-timeline-bar-border"
+                    : "fill-muted stroke-border"
                 }
               />
-              <text
-                textAnchor="middle"
-                dominantBaseline="central"
-                className="fill-primary-foreground text-xs font-medium tabular-nums"
+            ))}
+          </g>
+
+          {/* Names of the countries that have relatives in them */}
+          {drawn.lands.map(
+            (land) =>
+              land.label &&
+              // A small country's name would sit under its own city: the city
+              // card names the country instead.
+              !drawn.spots.some(
+                (spot) =>
+                  Math.abs(spot.x - (land.cx * view.k + view.tx)) < 90 &&
+                  Math.abs(spot.y - (land.cy * view.k + view.ty)) < 20,
+              ) && (
+                <text
+                  key={land.id}
+                  transform={at(land.cx, land.cy)}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  className="pointer-events-none fill-muted-foreground stroke-background text-[11px] font-medium tracking-wide uppercase [paint-order:stroke] [stroke-opacity:0.7] [stroke-width:3px]"
+                >
+                  {land.label}
+                </text>
+              ),
+          )}
+
+          {drawn.spots.map((city) => {
+            const title =
+              city.names.length > 1 ? city.names.join(", ") : city.name;
+            const active =
+              city.key === openKey ||
+              city.people.some((p) => p.id === selectedId);
+            const count = fill(t.mapPeopleHere, {
+              n: String(city.people.length),
+            });
+            return (
+              <g
+                key={city.key}
+                transform={`translate(${city.x} ${city.y})`}
+                tabIndex={0}
+                role="button"
+                aria-label={`${title}. ${count}`}
+                aria-pressed={city.key === openKey}
+                onClick={() => setOpenKey(city.key)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setOpenKey(city.key);
+                  }
+                }}
+                className="cursor-pointer outline-none [&:focus-visible>circle]:stroke-ring"
               >
-                {city.people.length}
-              </text>
-              <text
-                x={MARKER_R + 5}
-                dominantBaseline="central"
-                className="pointer-events-none fill-foreground stroke-background text-[13px] font-medium [paint-order:stroke] [stroke-opacity:0.8] [stroke-width:3px]"
-              >
-                {city.names.length > 1
-                  ? `${city.names[0]} +${city.names.length - 1}`
-                  : city.names[0]}
-              </text>
-            </g>
-          );
-        })}
+                <circle
+                  r={MARKER_R}
+                  className={
+                    active
+                      ? "fill-primary stroke-ring stroke-[3px]"
+                      : "fill-primary stroke-background stroke-2"
+                  }
+                />
+                <text
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  className="fill-primary-foreground text-xs font-medium tabular-nums"
+                >
+                  {city.people.length}
+                </text>
+                <text
+                  x={MARKER_R + 5}
+                  dominantBaseline="central"
+                  className="pointer-events-none fill-foreground stroke-background text-[13px] font-medium [paint-order:stroke] [stroke-opacity:0.8] [stroke-width:3px]"
+                >
+                  {city.names.length > 1
+                    ? `${city.names[0]} +${city.names.length - 1}`
+                    : city.names[0]}
+                </text>
+              </g>
+            );
+          })}
+        </g>
       </svg>
 
       {open && (
