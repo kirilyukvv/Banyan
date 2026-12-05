@@ -1,6 +1,14 @@
 "use client";
 
+import { MinusIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { lifespan, shortName, useT } from "@/lib/i18n";
 import type { Layout, Relations } from "@/lib/layout";
 import type { Partnership } from "@/lib/types";
@@ -138,16 +146,27 @@ export function TimelineChart({
     ticks.push(y);
   }
 
-  const zoomButton = (label: string, text: string, onClick: () => void) => (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className="flex h-10 w-10 items-center justify-center border-line bg-panel text-lg text-fg hover:bg-line/60 [&:not(:first-child)]:border-t"
-    >
-      {text}
-    </button>
+  const zoomButton = (
+    label: string,
+    icon: React.ReactNode,
+    onClick: () => void,
+  ) => (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="outline"
+            size="icon-lg"
+            aria-label={label}
+            onClick={onClick}
+            className="size-10"
+          />
+        }
+      >
+        {icon}
+      </TooltipTrigger>
+      <TooltipContent side="left">{label}</TooltipContent>
+    </Tooltip>
   );
 
   return (
@@ -176,7 +195,7 @@ export function TimelineChart({
             x2={x(year)}
             y1={AXIS_H}
             y2="100%"
-            stroke="var(--line)"
+            className="stroke-border"
             strokeWidth="1"
           />
         ))}
@@ -188,7 +207,7 @@ export function TimelineChart({
             x2={x(layout.maxYear)}
             y1={AXIS_H}
             y2="100%"
-            stroke="var(--accent)"
+            className="stroke-primary"
             strokeWidth="1.5"
             strokeDasharray="4 4"
           />
@@ -211,7 +230,9 @@ export function TimelineChart({
                   x2={cx}
                   y1={rowMid(Math.min(...rows))}
                   y2={rowMid(Math.max(...rows))}
-                  stroke={active ? "var(--accent)" : "var(--link)"}
+                  className={
+                    active ? "stroke-primary" : "stroke-timeline-link"
+                  }
                   strokeWidth={active ? 2.5 : 1.5}
                 />
               </g>
@@ -239,7 +260,7 @@ export function TimelineChart({
                     onSelect(r.person.id);
                   }
                 }}
-                className="cursor-pointer outline-none [&:focus-visible>rect]:stroke-[var(--fg)]"
+                className="cursor-pointer outline-none [&:focus-visible>rect]:stroke-foreground [&:focus-visible>rect]:stroke-2"
               >
                 <rect
                   x={x0}
@@ -247,8 +268,11 @@ export function TimelineChart({
                   width={w}
                   height={BAR_H}
                   rx="6"
-                  fill={selected ? "var(--bar-selected)" : "var(--bar)"}
-                  stroke={selected ? "var(--accent)" : "var(--bar-edge)"}
+                  className={
+                    selected
+                      ? "fill-timeline-bar-selected stroke-primary"
+                      : "fill-timeline-bar stroke-timeline-bar-border"
+                  }
                   strokeWidth={selected ? 2 : 1}
                   strokeDasharray={estimated ? "5 4" : undefined}
                 />
@@ -267,8 +291,7 @@ export function TimelineChart({
                   cx={x(child.start)}
                   cy={rowMid(parent.row)}
                   r="3.5"
-                  fill="var(--link)"
-                  stroke="var(--bg)"
+                  className="fill-timeline-link stroke-background"
                   strokeWidth="1"
                   pointerEvents="none"
                 />
@@ -293,7 +316,7 @@ export function TimelineChart({
                   x2={px - 2}
                   y1={y1}
                   y2={y2}
-                  stroke="var(--partner)"
+                  className="stroke-timeline-partner"
                   strokeWidth="1.5"
                 />
                 <line
@@ -301,23 +324,21 @@ export function TimelineChart({
                   x2={px + 2}
                   y1={y1}
                   y2={y2}
-                  stroke="var(--partner)"
+                  className="stroke-timeline-partner"
                   strokeWidth="1.5"
                 />
                 <circle
                   cx={px}
                   cy={y1}
                   r="4"
-                  fill="var(--bg)"
-                  stroke="var(--partner)"
+                  className="fill-background stroke-timeline-partner"
                   strokeWidth="1.5"
                 />
                 <circle
                   cx={px}
                   cy={y2}
                   r="4"
-                  fill="var(--bg)"
-                  stroke="var(--partner)"
+                  className="fill-background stroke-timeline-partner"
                   strokeWidth="1.5"
                 />
               </g>
@@ -331,23 +352,25 @@ export function TimelineChart({
             const y = rowTop(r.row);
             // Keep the name on screen while its bar is partly scrolled off.
             const labelX = Math.max(x0 + 10, Math.min(10, x0 + w - 60));
+            // The selected bar's fill is too strong for the muted years.
+            const selected = selectedId === r.person.id;
             return (
               <text
                 key={r.person.id}
                 data-person={r.person.id}
-                className="cursor-pointer"
+                className="cursor-pointer fill-foreground stroke-background/70 [paint-order:stroke]"
                 x={labelX}
                 y={y + BAR_H / 2}
                 dominantBaseline="central"
                 fontSize="13"
-                fill="var(--fg)"
-                style={{ paintOrder: "stroke" }}
-                stroke="var(--bg)"
                 strokeWidth="3"
-                strokeOpacity="0.7"
               >
                 <tspan fontWeight="600">{shortName(r.person)}</tspan>
-                <tspan dx="8" fontSize="11" fill="var(--muted)">
+                <tspan
+                  dx="8"
+                  fontSize="11"
+                  className={selected ? undefined : "fill-muted-foreground"}
+                >
                   {lifespan(r.person, t)}
                 </tspan>
               </text>
@@ -356,8 +379,14 @@ export function TimelineChart({
         </g>
 
         {/* Year ruler, fixed to the top */}
-        <rect x="0" y="0" width="100%" height={AXIS_H} fill="var(--panel)" />
-        <line x1="0" x2="100%" y1={AXIS_H} y2={AXIS_H} stroke="var(--line)" />
+        <rect x="0" y="0" width="100%" height={AXIS_H} className="fill-card" />
+        <line
+          x1="0"
+          x2="100%"
+          y1={AXIS_H}
+          y2={AXIS_H}
+          className="stroke-border"
+        />
         {ticks.map((year) => (
           <text
             key={year}
@@ -365,22 +394,25 @@ export function TimelineChart({
             y={AXIS_H / 2}
             dominantBaseline="central"
             fontSize="12"
-            fill="var(--muted)"
+            className="fill-muted-foreground"
           >
             {year}
           </text>
         ))}
       </svg>
 
-      <div className="absolute bottom-4 right-4 flex flex-col overflow-hidden rounded-lg border border-line shadow-sm">
-        {zoomButton(t.zoomIn, "+", () =>
+      <ButtonGroup
+        orientation="vertical"
+        className="absolute right-4 bottom-4 rounded-lg bg-card shadow-sm"
+      >
+        {zoomButton(t.zoomIn, <PlusIcon />, () =>
           setView((v) => zoomAt(v, 1.4, width / 2)),
         )}
-        {zoomButton(t.zoomOut, "−", () =>
+        {zoomButton(t.zoomOut, <MinusIcon />, () =>
           setView((v) => zoomAt(v, 1 / 1.4, width / 2)),
         )}
-        {zoomButton(t.resetView, "⟲", () => setView(initial))}
-      </div>
+        {zoomButton(t.resetView, <RotateCcwIcon />, () => setView(initial))}
+      </ButtonGroup>
     </div>
   );
 }

@@ -33,6 +33,11 @@ const en = {
   selectHint: "Select a person to see details.",
   chartLabel: "Family timeline. Drag to pan, scroll or pinch to zoom.",
   language: "Language",
+  view: "View",
+  theme: "Theme",
+  themeLight: "Light",
+  themeDark: "Dark",
+  themeSystem: "System",
   loading: "Loading…",
 };
 
@@ -67,6 +72,11 @@ const ru: typeof en = {
   chartLabel:
     "Семейная хронология. Перетаскивайте для прокрутки, колесо или щипок для масштаба.",
   language: "Язык",
+  view: "Вид",
+  theme: "Тема",
+  themeLight: "Светлая",
+  themeDark: "Тёмная",
+  themeSystem: "Как в системе",
   loading: "Загрузка…",
 };
 

@@ -17,6 +17,19 @@ npm run dev
 
 Then open http://localhost:3000.
 
+## Design system
+
+The interface is built from shadcn components on Base UI, themed with the
+"Nature" preset from [shadcn.io](https://www.shadcn.io/ui).
+
+- `DESIGN.md`: the rules. Colors, type, spacing, which component to use when.
+- `src/app/globals.css`: the design tokens, for light and dark.
+- `src/components/ui/`: the components, as files this project owns.
+- http://localhost:3000/design-system: a live reference that draws every token
+  and component in the current theme.
+
+Add a component with `npx shadcn@latest add <name>`.
+
 ## Layout
 
 - `src/lib/types.ts`: people, parent links and partnerships.
@@ -29,5 +42,5 @@ Then open http://localhost:3000.
 
 ## Stack
 
-Next.js, TypeScript, Tailwind CSS and Supabase (Postgres, sign-in, file
-storage).
+Next.js, TypeScript, Tailwind CSS, shadcn components on Base UI, and Supabase
+(Postgres, sign-in, file storage).

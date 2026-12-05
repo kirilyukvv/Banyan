@@ -15,3 +15,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Design system
+
+Read `DESIGN.md` before writing or changing interface code. Build screens from the components in `src/components/ui` and the tokens in `src/app/globals.css`; never write a raw color in a component. After a change, check `/design-system` and the screen you touched in light and dark.
