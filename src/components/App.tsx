@@ -297,11 +297,6 @@ function SignedIn({ session }: { session: Session }) {
         key={current.id}
         tree={loaded.data}
         editor={editor}
-        title={
-          <span className="min-w-0 truncate text-sm text-muted-foreground">
-            {current.name}
-          </span>
-        }
         actions={menu}
         emptyActions={
           editor && (
