@@ -1,4 +1,4 @@
-import type { FuzzyDate, Gender, ParentKind } from "./types";
+import type { FuzzyDate, Gender, ParentKind, Place } from "./types";
 
 /**
  * Reading a family tree from a file: GEDCOM, CSV or Banyan's own JSON.
@@ -17,6 +17,8 @@ export type ImportPerson = {
   birth?: FuzzyDate;
   birthPlace?: string;
   death?: FuzzyDate;
+  /** The city of residence. Only Banyan's own JSON carries it. */
+  residence?: Place;
   living: boolean;
   notes?: string;
 };
@@ -287,6 +289,7 @@ function finalize(
       gender: p.gender,
       birth,
       birthPlace: p.birthPlace,
+      residence: p.residence,
       death,
       living,
       notes: p.notes,
@@ -333,6 +336,16 @@ function finalize(
 // JSON
 // ---------------------------------------------------------------------------
 
+/** A city as Banyan exports it: a name with its coordinates. */
+function parsePlace(value: unknown): Place | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const { name, lat, lng } = value as Record<string, unknown>;
+  if (typeof name !== "string" || !name.trim()) return undefined;
+  if (typeof lat !== "number" || typeof lng !== "number") return undefined;
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return undefined;
+  return { name: name.trim(), lat, lng };
+}
+
 function parseJson(source: string, currentYear: number): ImportResult {
   let root: unknown;
   try {
@@ -360,6 +373,7 @@ function parseJson(source: string, currentYear: number): ImportResult {
       gender: parseGender(p.gender),
       birth: d(p.birth),
       birthPlace: optional(p.birthPlace),
+      residence: parsePlace(p.residence),
       death: d(p.death),
       living: parseBoolean(p.living),
       notes: optional(p.notes),

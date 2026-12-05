@@ -87,7 +87,9 @@ programs do on their own.
 
 ## JSON
 
-One object with three lists. Only `people` is required.
+One object with three lists. Only `people` is required. **Export data** in the
+account menu saves a tree as this kind of file, so an export can be imported
+again, into the same account or another one.
 
 ```json
 {
@@ -122,6 +124,7 @@ One object with three lists. Only `people` is required.
 | `people[].gender` | text | `female`, `male`, `other` or `unknown`. |
 | `people[].birth`, `death` | text | A date in one of the forms above. An object such as `{ "year": 1922, "month": 3, "day": 14, "approx": false }` works too. |
 | `people[].birthPlace`, `notes` | text | Optional. |
+| `people[].residence` | object | Optional city of residence: `{ "name": "Almaty, Kazakhstan", "lat": 43.25, "lng": 76.93 }`. |
 | `people[].living` | true or false | Optional; left out, Banyan decides by the rule above. |
 | `parents[].child`, `parent` | text | Ids of the child and of one parent. A child with two parents has two entries. |
 | `parents[].kind` | text | `biological` (the default), `adoptive` or `step`. |

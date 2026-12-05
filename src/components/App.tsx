@@ -1,21 +1,13 @@
 "use client";
 
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  CircleAlertIcon,
-  LogOutIcon,
-  PlusIcon,
-  UploadIcon,
-  UserIcon,
-} from "lucide-react";
+import { CircleAlertIcon, UploadIcon } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ImportDialog } from "./ImportDialog";
-import { Preferences } from "./Preferences";
 import { SignIn } from "./SignIn";
 import { type TreeEditor, TreeWorkspace } from "./TreeWorkspace";
+import { TreeNameForm, UserMenu } from "./UserMenu";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,25 +17,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { fill, useHydrated, useLocale, useT } from "@/lib/i18n";
+import { exportJson } from "@/lib/export";
 import type { ImportData } from "@/lib/import";
 import { sampleTree } from "@/lib/sample-data";
 import {
@@ -71,148 +47,6 @@ function Centered({ children }: { children: React.ReactNode }) {
     <div className="flex flex-1 items-center justify-center p-4 text-sm text-muted-foreground">
       {children}
     </div>
-  );
-}
-
-function AccountMenu({ email }: { email: string }) {
-  const t = useT();
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon" aria-label={t.account} />}
-      >
-        <UserIcon />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto min-w-48">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{email}</DropdownMenuLabel>
-          <DropdownMenuItem onClick={() => void supabase().auth.signOut()}>
-            <LogOutIcon />
-            {t.signOut}
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/** The name field and button used to create a tree. */
-function TreeNameForm({
-  onCreate,
-}: {
-  onCreate: (name: string) => Promise<void>;
-}) {
-  const t = useT();
-  const id = useId();
-  const [name, setName] = useState("");
-  const [error, setError] = useState(false);
-  const [busy, setBusy] = useState(false);
-  return (
-    <form
-      noValidate
-      className="flex flex-col gap-4"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        if (!name.trim()) {
-          setError(true);
-          return;
-        }
-        setBusy(true);
-        await onCreate(name.trim());
-        setBusy(false);
-      }}
-    >
-      <Field data-invalid={error ? true : undefined}>
-        <FieldLabel htmlFor={id}>{t.treeName}</FieldLabel>
-        <Input
-          id={id}
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value);
-            setError(false);
-          }}
-          placeholder={t.treeNamePlaceholder}
-          aria-invalid={error ? true : undefined}
-          autoComplete="off"
-        />
-        {error && <FieldError>{t.errorTreeName}</FieldError>}
-      </Field>
-      <Button type="submit" disabled={busy} className="self-start">
-        {busy && <Spinner data-icon="inline-start" />}
-        {t.createTree}
-      </Button>
-    </form>
-  );
-}
-
-function TreeMenu({
-  trees,
-  current,
-  onPick,
-  onCreate,
-  onImport,
-}: {
-  trees: TreeSummary[];
-  current: TreeSummary;
-  onPick: (id: string) => void;
-  onCreate: (name: string) => Promise<void>;
-  /** Left out when the person may not change the current tree. */
-  onImport?: () => void;
-}) {
-  const t = useT();
-  const [creating, setCreating] = useState(false);
-  return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button variant="ghost" className="max-w-56 min-w-0 shrink px-2" />
-          }
-        >
-          <span className="truncate">{current.name}</span>
-          <ChevronDownIcon data-icon="inline-end" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-auto max-w-72 min-w-48">
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>{t.trees}</DropdownMenuLabel>
-            {trees.map((tree) => (
-              <DropdownMenuItem
-                key={tree.id}
-                onClick={() => onPick(tree.id)}
-                aria-current={tree.id === current.id || undefined}
-              >
-                <span className="flex-1">{tree.name}</span>
-                {tree.id === current.id && <CheckIcon />}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuGroup>
-          <DropdownMenuSeparator />
-          {onImport && (
-            <DropdownMenuItem onClick={onImport}>
-              <UploadIcon />
-              {t.importData}
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem onClick={() => setCreating(true)}>
-            <PlusIcon />
-            {t.newTree}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <Dialog open={creating} onOpenChange={setCreating}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t.newTree}</DialogTitle>
-          </DialogHeader>
-          <TreeNameForm
-            onCreate={async (name) => {
-              await onCreate(name);
-              setCreating(false);
-            }}
-          />
-        </DialogContent>
-      </Dialog>
-    </>
   );
 }
 
@@ -396,6 +230,32 @@ function SignedIn({ session }: { session: Session }) {
     );
   }
 
+  const exportTree = () => {
+    if (!current || loaded?.id !== current.id) return;
+    const file = new Blob([exportJson(loaded.data)], {
+      type: "application/json",
+    });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = `${current.name || t.exportFileName}.json`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
+
+  const menu = (
+    <UserMenu
+      email={email}
+      trees={{ list: trees, currentId, onPick: pick, onCreate: create }}
+      onImport={current && editor ? () => setImporting(true) : undefined}
+      onExport={
+        current && loaded?.id === current.id && loaded.data.people.length > 0
+          ? exportTree
+          : undefined
+      }
+      onSignOut={() => void supabase().auth.signOut()}
+    />
+  );
+
   if (!current) {
     return (
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -403,10 +263,7 @@ function SignedIn({ session }: { session: Session }) {
           <span className="font-heading text-lg font-semibold tracking-tight">
             {t.appName}
           </span>
-          <div className="flex items-center gap-1">
-            <AccountMenu email={email} />
-            <Preferences />
-          </div>
+          {menu}
         </div>
         <main className="flex flex-1 items-center justify-center p-4">
           <Card className="w-full max-w-sm">
@@ -441,15 +298,11 @@ function SignedIn({ session }: { session: Session }) {
         tree={loaded.data}
         editor={editor}
         title={
-          <TreeMenu
-            trees={trees}
-            current={current}
-            onPick={pick}
-            onCreate={create}
-            onImport={editor && (() => setImporting(true))}
-          />
+          <span className="min-w-0 truncate text-sm text-muted-foreground">
+            {current.name}
+          </span>
         }
-        actions={<AccountMenu email={email} />}
+        actions={menu}
         emptyActions={
           editor && (
             <Button variant="outline" onClick={() => setImporting(true)}>
@@ -477,6 +330,7 @@ function Sample({ onLeave }: { onLeave: () => void }) {
   return (
     <TreeWorkspace
       tree={tree}
+      actions={<UserMenu />}
       notice={
         <>
           {t.sampleBanner}

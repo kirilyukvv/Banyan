@@ -3,7 +3,7 @@
 import { CircleAlertIcon, MailCheckIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { Logo } from "./Logo";
-import { Preferences } from "./Preferences";
+import { UserMenu } from "./UserMenu";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -74,7 +74,7 @@ export function SignIn({ onViewSample }: { onViewSample: () => void }) {
           <Logo className="size-6 shrink-0 text-primary" />
           {t.appName}
         </span>
-        <Preferences />
+        <UserMenu />
       </div>
       <main className="flex flex-1 items-center justify-center p-4">
         <div className="flex w-full max-w-sm flex-col gap-4">

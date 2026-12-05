@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --no-warnings tests/import.test.mjs && node --experimental-strip-types --no-warnings tests/names.test.mjs"
+    "test": "node --experimental-strip-types --no-warnings tests/import.test.mjs && node --experimental-strip-types --no-warnings tests/names.test.mjs && node --experimental-strip-types --no-warnings tests/export.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

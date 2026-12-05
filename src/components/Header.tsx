@@ -1,13 +1,12 @@
 "use client";
 
 import { Logo } from "./Logo";
-import { Preferences } from "./Preferences";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/lib/i18n";
 
 /**
  * The app bar. Its view tabs belong to the `Tabs` that wraps the workspace.
- * `title` sits beside the app name and `actions` before the preferences.
+ * `title` sits beside the app name and `actions` at the far end.
  */
 export function Header({
   title,
@@ -41,10 +40,7 @@ export function Header({
           {t.map}
         </TabsTrigger>
       </TabsList>
-      <div className="ml-auto flex items-center gap-1">
-        {actions}
-        <Preferences />
-      </div>
+      <div className="ml-auto flex items-center gap-1">{actions}</div>
     </header>
   );
 }

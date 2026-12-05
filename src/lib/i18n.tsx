@@ -153,6 +153,9 @@ const en = {
   mapWithoutCity: "Without a city: {n}",
   mapCities: "Cities",
   importData: "Import data",
+  exportData: "Export data",
+  exportFileName: "family-tree",
+  menu: "Menu",
   importIntro:
     "Add people from a file to “{tree}”. People already in the tree are kept, and the import does not look for duplicates.",
   importChoose: "File",
@@ -340,6 +343,9 @@ const ru: typeof en = {
   mapWithoutCity: "Без города: {n}",
   mapCities: "Города",
   importData: "Импорт данных",
+  exportData: "Экспорт данных",
+  exportFileName: "семейное-древо",
+  menu: "Меню",
   importIntro:
     "Добавить людей из файла в «{tree}». Те, кто уже есть в древе, остаются; дубликаты при импорте не ищутся.",
   importChoose: "Файл",

@@ -11,7 +11,9 @@ siblings). The data is saved in Supabase. The sign-in screen also opens a
 read-only sample family.
 
 People can also be imported from a GEDCOM, CSV or JSON file; `docs/IMPORT.md`
-describes the three formats.
+describes the three formats. A tree can be exported as a JSON file in the
+same format. Trees, import, export, language and theme are all in the menu
+under the person icon.
 
 Each person can have a city of residence, found by name in the form. The Map
 tab shows those cities on a plain world map of country outlines (Mercator, like the usual web maps); it can be
@@ -21,7 +23,7 @@ When a relative is added from someone's card, the form starts with what the
 link implies: the family name (in its male or female form), a Russian
 patronymic from the father's name, and for a partner the gender and city.
 
-Not built yet: inviting relatives, photos, change history, and export.
+Not built yet: inviting relatives, photos and change history.
 
 ## Run locally
 
@@ -66,6 +68,8 @@ Add a component with `npx shadcn@latest add <name>`.
 - `src/components/App.tsx`: sign-in state, the tree menu and saving changes.
 - `src/components/PersonForm.tsx`: the form for adding and editing a person.
 - `src/lib/names.ts`: the guesses for a new relative's names; `npm test` checks it.
+- `src/components/UserMenu.tsx`: the app's one menu, under the person icon.
+- `src/lib/export.ts`: a tree as a JSON file.
 - `src/lib/import.ts`: reading GEDCOM, CSV and JSON files; `npm test` checks it.
 - `src/components/TimelineChart.tsx`: the pan-and-zoom timeline chart.
 - `src/components/MapView.tsx`: the Map tab, loaded when it is first opened.
