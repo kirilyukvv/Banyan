@@ -29,9 +29,6 @@ const en = {
   notes: "Notes",
   unknown: "unknown",
   about: "about",
-  living: "living",
-  livingFemale: "living",
-  livingMale: "living",
   estimated: "Position on the timeline is estimated from relatives.",
   close: "Close",
   zoomIn: "Zoom in",
@@ -231,9 +228,6 @@ const ru: typeof en = {
   notes: "Заметки",
   unknown: "неизвестно",
   about: "около",
-  living: "жив(а)",
-  livingFemale: "жива",
-  livingMale: "жив",
   estimated: "Положение на шкале времени оценено по родственникам.",
   close: "Закрыть",
   zoomIn: "Приблизить",
@@ -511,14 +505,7 @@ export function formatDate(d: FuzzyDate | undefined, t: Dict): string {
 export function lifespan(p: Person, t: Dict): string {
   const year = (d: FuzzyDate | undefined) =>
     d ? `${d.approx ? "~" : ""}${d.year}` : "?";
-  if (p.living) {
-    const living =
-      p.gender === "female"
-        ? t.livingFemale
-        : p.gender === "male"
-          ? t.livingMale
-          : t.living;
-    return `${year(p.birth)} – ${living}`;
-  }
+  // A living person shows the birth year alone.
+  if (p.living) return year(p.birth);
   return `${year(p.birth)} – ${year(p.death)}`;
 }
