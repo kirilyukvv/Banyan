@@ -401,6 +401,7 @@ tokens plus five of its own, as `fill-*` and `stroke-*` utilities.
 | A person's bar | the family color (see Family colors); `timeline-bar`, outlined with `timeline-bar-border`, for a person with no surname |
 | The selected bar | a stronger fill and a thicker outline; `timeline-bar-selected`, outlined with `primary`, with no surname |
 | Dates estimated from relatives | the same bar with a dashed outline |
+| An uncertain date (estimated or marked approximate) | a `destructive` dot on that end of the bar |
 | The line from parents to a child | `timeline-link`; `primary` when either end is selected |
 | A partnership | a double line in `timeline-partner` |
 | A partnership that ended | the same double line, dashed |

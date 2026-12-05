@@ -286,6 +286,30 @@ export function TimelineChart({
             );
           })}
 
+          {/* A red dot on each end of a bar whose date is uncertain */}
+          {layout.rows.flatMap((r) => {
+            const x0 = x(r.start);
+            const w = Math.max(x(r.end) - x0, 6);
+            const ends = [
+              (r.startEstimated || r.person.birth?.approx) && x0,
+              (r.endEstimated || r.person.death?.approx) && x0 + w,
+            ];
+            return ends.map((cx, i) =>
+              typeof cx === "number" ? (
+                <circle
+                  key={`${r.person.id}-${i}`}
+                  data-unsure={i === 0 ? "start" : "end"}
+                  cx={cx}
+                  cy={rowMid(r.row)}
+                  r="4"
+                  className="fill-destructive stroke-background"
+                  strokeWidth="1.5"
+                  pointerEvents="none"
+                />
+              ) : null,
+            );
+          })}
+
           {/* Dots where a child's line meets each parent and the child */}
           {layout.rows.flatMap((child) =>
             (relations.parents.get(child.person.id) ?? []).flatMap((id) => {
