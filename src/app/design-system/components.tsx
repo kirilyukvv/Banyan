@@ -25,6 +25,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
+import { Calendar } from "@/components/ui/calendar";
 import {
   Card,
   CardAction,
@@ -157,8 +158,8 @@ export function ComponentGallery() {
       description={
         <>
           The components live in <code>src/components/ui</code> as plain files
-          you can edit. Build screens from these before writing new markup,
-          and add another with <code>npx shadcn@latest add</code> when one is
+          you can edit. Build screens from these before writing new markup, and
+          add another with <code>npx shadcn@latest add</code> when one is
           missing.
         </>
       }
@@ -593,6 +594,15 @@ export function ComponentGallery() {
               </PopoverHeader>
             </PopoverContent>
           </Popover>
+        </Demo>
+        <Demo title="Calendar">
+          <Calendar
+            mode="single"
+            captionLayout="dropdown"
+            defaultMonth={new Date(1962, 3)}
+            selected={new Date(1962, 3, 16)}
+            className="rounded-lg border"
+          />
         </Demo>
       </Group>
     </Section>

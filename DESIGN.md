@@ -329,6 +329,7 @@ them before writing new markup.
 | A list of actions | `DropdownMenu` |
 | A label for an icon button | `Tooltip` |
 | A short note beside a control | `Popover` |
+| Picking a day | `Calendar` in a `Popover`, opened from a button inside the date field; the date can always be typed too |
 | A question that blocks the page | `Dialog` |
 | A form or details beside the page | `Sheet` |
 | Also there | `Label`, `Separator`, `ScrollArea`, `Kbd` |
@@ -357,7 +358,7 @@ To add a component, run the shadcn CLI and then add an example of it to
 `src/app/design-system/components.tsx`:
 
 ```bash
-npx shadcn@latest add calendar
+npx shadcn@latest add table
 ```
 
 ## Timeline
@@ -415,5 +416,5 @@ strong for the muted color.
   outline alone does not meet the 3:1 that WCAG asks of a control's boundary.
 - Montserrat is wide. A long name on a short timeline bar runs past the bar's
   end; a halo behind the text keeps it readable.
-- There is no date picker, table or combobox yet. Add them with the CLI when a
-  screen needs one.
+- There is no table or combobox yet. Add them with the CLI when a screen needs
+  one.

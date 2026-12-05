@@ -1,8 +1,11 @@
 "use client";
 
+import { CalendarIcon } from "lucide-react";
 import { useId, useState } from "react";
+import { enUS, ru } from "react-day-picker/locale";
 import { CityField } from "./CityField";
 import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -24,6 +27,17 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
   Select,
   SelectContent,
   SelectGroup,
@@ -41,8 +55,16 @@ import {
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Textarea } from "@/components/ui/textarea";
-import { type Dict, displayName, fill, lifespan, useT } from "@/lib/i18n";
+import {
+  type Dict,
+  displayName,
+  fill,
+  lifespan,
+  useLocale,
+  useT,
+} from "@/lib/i18n";
 import { suggestRelative } from "@/lib/names";
 import type { PersonDraft } from "@/lib/supabase/data";
 import type { FuzzyDate, Gender, Person, Place } from "@/lib/types";
@@ -63,29 +85,49 @@ export type RelativeChoice = {
   partnershipStart?: FuzzyDate;
 };
 
-type DateText = { day: string; month: string; year: string; approx: boolean };
+type DateText = { text: string; approx: boolean };
 
 const NEW = "new";
 const NONE = "none";
 const OLDEST_LIVING_AGE = 110;
+/** The calendar goes back this far; older dates are typed. */
+const FIRST_YEAR = 1800;
 
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** 16.04.1962, 04.1962 or 1962: as much of the date as is known. */
 function dateText(d: FuzzyDate | undefined): DateText {
-  return {
-    day: d?.day ? String(d.day) : "",
-    month: d?.month ? String(d.month) : "",
-    year: d ? String(d.year) : "",
-    approx: Boolean(d?.approx),
-  };
+  const parts = d
+    ? [d.month && d.day && pad(d.day), d.month && pad(d.month), d.year]
+    : [];
+  return { text: parts.filter(Boolean).join("."), approx: Boolean(d?.approx) };
 }
 
-/** Reads the three boxes of a date. Returns a message when they don't add up. */
+/** Splits what was typed into day, month and year, or nothing if it can't. */
+function dateParts(
+  text: string,
+): { day: string; month: string; year: string } | null {
+  const parts = text
+    .trim()
+    .split(/[.,/\-\s]+/)
+    .filter(Boolean);
+  if (parts.length > 3 || parts.some((part) => !/^\d+$/.test(part))) {
+    return null;
+  }
+  // 1962-04-16 is read as well as 16.04.1962.
+  if (parts.length === 3 && parts[0].length === 4) parts.reverse();
+  const [year = "", month = "", day = ""] = parts.reverse();
+  return { day, month, year };
+}
+
+/** Reads a typed date. Returns a message when it does not add up. */
 function parseDate(
   text: DateText,
   t: Dict,
 ): { date?: FuzzyDate; error?: string } {
-  const day = text.day.trim();
-  const month = text.month.trim();
-  const year = text.year.trim();
+  const parts = dateParts(text.text);
+  if (!parts) return { error: t.errorDateFormat };
+  const { day, month, year } = parts;
   if (!day && !month && !year) return {};
   if (!year) return { error: t.errorDateNeedsYear };
   const y = Number(year);
@@ -130,27 +172,69 @@ function DateFields({
   error?: string;
 }) {
   const t = useT();
+  const locale = useLocale();
   const id = useId();
-  const box = (key: "day" | "month" | "year", name: string, length: number) => (
-    <Input
-      inputMode="numeric"
-      maxLength={length}
-      placeholder={name}
-      aria-label={`${label}: ${name}`}
-      aria-invalid={error ? true : undefined}
-      disabled={key !== "year" && value.approx}
-      value={value[key]}
-      onChange={(e) => onChange({ ...value, [key]: e.target.value })}
-    />
-  );
+  const [open, setOpen] = useState(false);
+
+  // The calendar shows the typed date when it is a whole one, and opens on
+  // the typed month or year otherwise.
+  const today = new Date();
+  const typed = parseDate({ text: value.text, approx: false }, t).date;
+  const selected =
+    typed?.month && typed.day
+      ? new Date(typed.year, typed.month - 1, typed.day)
+      : undefined;
+  const shown = typed ? new Date(typed.year, (typed.month ?? 1) - 1, 1) : today;
+
   return (
     <Field data-invalid={error ? true : undefined}>
-      <FieldTitle>{label}</FieldTitle>
-      <div className="grid grid-cols-[1fr_1fr_1.4fr] gap-2">
-        {box("day", t.day, 2)}
-        {box("month", t.month, 2)}
-        {box("year", t.year, 4)}
-      </div>
+      <FieldLabel htmlFor={`${id}-date`}>{label}</FieldLabel>
+      <InputGroup>
+        <InputGroupInput
+          id={`${id}-date`}
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder={t.datePlaceholder}
+          aria-invalid={error ? true : undefined}
+          value={value.text}
+          onChange={(e) => onChange({ ...value, text: e.target.value })}
+        />
+        <InputGroupAddon align="inline-end">
+          <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger
+              render={
+                <InputGroupButton size="icon-xs" aria-label={t.pickDate} />
+              }
+            >
+              <CalendarIcon />
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-auto p-0">
+              <Calendar
+                mode="single"
+                captionLayout="dropdown"
+                locale={locale === "ru" ? ru : enUS}
+                startMonth={new Date(FIRST_YEAR, 0)}
+                endMonth={today}
+                disabled={{ after: today }}
+                defaultMonth={shown}
+                selected={selected}
+                onSelect={(day) => {
+                  if (!day) return;
+                  onChange({
+                    approx: false,
+                    text: [
+                      pad(day.getDate()),
+                      pad(day.getMonth() + 1),
+                      day.getFullYear(),
+                    ].join("."),
+                  });
+                  setOpen(false);
+                }}
+              />
+            </PopoverContent>
+          </Popover>
+        </InputGroupAddon>
+      </InputGroup>
       <Field orientation="horizontal">
         <Checkbox
           id={id}
@@ -222,9 +306,8 @@ function FormBody({
   const [livingChoice, setLiving] = useState<boolean | null>(
     editing ? editing.living : null,
   );
-  const birthYear = /^\d{4}$/.test(birth.year.trim())
-    ? Number(birth.year)
-    : null;
+  const typedYear = dateParts(birth.text)?.year ?? "";
+  const birthYear = /^\d{4}$/.test(typedYear) ? Number(typedYear) : null;
   const living =
     livingChoice ??
     (birthYear === null ||
@@ -296,8 +379,6 @@ function FormBody({
   const genderItems: { value: Gender; label: string }[] = [
     { value: "female", label: t.genderFemale },
     { value: "male", label: t.genderMale },
-    { value: "other", label: t.genderOther },
-    { value: "unknown", label: t.genderUnknown },
   ];
 
   const submit = async (event: React.FormEvent) => {
@@ -333,10 +414,7 @@ function FormBody({
 
     let partnershipStart: FuzzyDate | undefined;
     if (relative?.relation === "partner" && startYear.trim()) {
-      const parsed = parseDate(
-        { day: "", month: "", year: startYear, approx: false },
-        t,
-      );
+      const parsed = parseDate({ text: startYear, approx: false }, t);
       if (parsed.error) found.startYear = parsed.error;
       partnershipStart = parsed.date;
     }
@@ -436,25 +514,28 @@ function FormBody({
                 autoComplete: "off",
               })}
               <Field>
-                <FieldLabel htmlFor={`${id}-gender`}>{t.gender}</FieldLabel>
-                <Select
-                  items={genderItems}
-                  value={gender}
-                  onValueChange={(v) => setGender((v as Gender) ?? "unknown")}
+                <FieldTitle id={`${id}-gender-label`}>{t.gender}</FieldTitle>
+                <ToggleGroup
+                  aria-labelledby={`${id}-gender-label`}
+                  variant="outline"
+                  spacing={0}
+                  className="w-full"
+                  value={[gender]}
+                  // Pressing the chosen one again leaves the gender unset.
+                  onValueChange={(value) =>
+                    setGender((value[0] as Gender) ?? "unknown")
+                  }
                 >
-                  <SelectTrigger id={`${id}-gender`} className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {genderItems.map((item) => (
-                        <SelectItem key={item.value} value={item.value}>
-                          {item.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
+                  {genderItems.map((item) => (
+                    <ToggleGroupItem
+                      key={item.value}
+                      value={item.value}
+                      className="flex-1"
+                    >
+                      {item.label}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
               </Field>
               <DateFields
                 label={t.birthDate}
