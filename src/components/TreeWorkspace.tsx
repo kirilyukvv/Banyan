@@ -126,6 +126,12 @@ function Workspace({
   const partnerIds = relativeOf
     ? (relations.partners.get(relativeOf) ?? [])
     : [];
+  // A child is linked to the person's partner too, unless they have parted.
+  const currentPartnerIds = tree.partnerships
+    .filter((p) => !p.ended && (p.a === relativeOf || p.b === relativeOf))
+    .map((p) => (p.a === relativeOf ? p.b : p.a));
+  const otherParentId =
+    currentPartnerIds.length === 1 ? currentPartnerIds[0] : undefined;
 
   const addButton = editor && (
     <Button onClick={() => setForm({ kind: "create" })}>
@@ -252,6 +258,7 @@ function Workspace({
           }}
           people={tree.people}
           partnerIds={partnerIds}
+          otherParentId={otherParentId}
           excludedIds={excludedIds}
           onSave={async (id, draft) => {
             const saved = await editor.savePerson(id, draft);

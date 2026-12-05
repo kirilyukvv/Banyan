@@ -383,6 +383,7 @@ function FormBody({
   target,
   people,
   partnerIds,
+  otherParentId,
   excludedIds,
   onSave,
   onSaveRelative,
@@ -425,9 +426,7 @@ function FormBody({
       new Date().getFullYear() - birthYear <= OLDEST_LIVING_AGE);
   const [death, setDeath] = useState(dateText(editing?.death));
   const [notes, setNotes] = useState(editing?.notes ?? "");
-  const [otherParent, setOtherParent] = useState(
-    partnerIds.length === 1 ? partnerIds[0] : NONE,
-  );
+  const [otherParent, setOtherParent] = useState(otherParentId ?? NONE);
   const [startYear, setStartYear] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -783,6 +782,8 @@ type PersonFormProps = {
   people: Person[];
   /** Partners of the person a child is being added to. */
   partnerIds: string[];
+  /** The partner offered as a child's other parent: the one current partner. */
+  otherParentId?: string;
   /** People who cannot be picked as the relative, such as the person themself. */
   excludedIds: string[];
   /** Each handler resolves to false when saving failed and the form stays open. */
