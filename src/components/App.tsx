@@ -20,6 +20,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { fill, useHydrated, useLocale, useT } from "@/lib/i18n";
 import { exportJson } from "@/lib/export";
+import { assignFamilyColors } from "@/lib/families";
 import type { ImportData } from "@/lib/import";
 import { sampleTree } from "@/lib/sample-data";
 import {
@@ -33,6 +34,7 @@ import {
   importTree,
   removeParentLink,
   removePartnership,
+  saveFamilyColors,
   supabase,
   type TreeSummary,
   updatePerson,
@@ -79,23 +81,39 @@ function SignedIn({ session }: { session: Session }) {
     };
   }, [userId, attempt]);
 
+  // Loads a tree and gives a color to each family that has none yet. For
+  // someone who may edit, those colors are stored, so that they stay.
+  const canEdit = current !== undefined && current.role !== "viewer";
+  const load = useCallback(
+    async (treeId: string): Promise<TreeData> => {
+      const data = await fetchTree(treeId);
+      const { colors, fresh } = assignFamilyColors(
+        data.people,
+        data.familyColors,
+      );
+      if (canEdit) await saveFamilyColors(treeId, fresh).catch(() => {});
+      return { ...data, familyColors: colors };
+    },
+    [canEdit],
+  );
+
   const reload = useCallback(async () => {
     if (!currentId) return;
-    const data = await fetchTree(currentId);
+    const data = await load(currentId);
     setLoaded({ id: currentId, data });
-  }, [currentId]);
+  }, [currentId, load]);
 
   useEffect(() => {
     let stale = false;
     if (!currentId) return;
-    fetchTree(currentId).then(
+    load(currentId).then(
       (data) => !stale && setLoaded({ id: currentId, data }),
       (error: Error) => !stale && setFailed(error.message),
     );
     return () => {
       stale = true;
     };
-  }, [currentId, attempt]);
+  }, [currentId, attempt, load]);
 
   const pick = (id: string) => {
     window.localStorage.setItem(TREE_KEY, id);
@@ -177,6 +195,11 @@ function SignedIn({ session }: { session: Session }) {
           await removeParentLink(childId, parentId);
           return true;
         }, t.linkRemoved)) ?? false,
+      setFamilyColor: async (family, color) =>
+        (await run(async () => {
+          await saveFamilyColors(treeId, { [family]: color });
+          return true;
+        })) ?? false,
       unlinkPartnership: async (id) =>
         (await run(async () => {
           await removePartnership(id);

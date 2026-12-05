@@ -72,6 +72,20 @@
     var(--background)
   );
   --timeline-partner: oklch(0.56 0.12 45);
+
+  /*
+   * Family colors: one per surname, so that families are told apart on the
+   * timeline and in lists. An element marked data-family="0" to "7" gets
+   * --family, and the soft and strong mixes of it, from the rules below.
+   */
+  --family-0: oklch(0.55 0.15 150);
+  --family-1: oklch(0.55 0.15 255);
+  --family-2: oklch(0.55 0.15 30);
+  --family-3: oklch(0.55 0.15 305);
+  --family-4: oklch(0.55 0.15 200);
+  --family-5: oklch(0.55 0.15 80);
+  --family-6: oklch(0.55 0.15 350);
+  --family-7: oklch(0.55 0.15 120);
 }
 
 .dark {
@@ -130,6 +144,15 @@
     var(--background)
   );
   --timeline-partner: oklch(0.72 0.11 50);
+
+  --family-0: oklch(0.74 0.14 150);
+  --family-1: oklch(0.74 0.14 255);
+  --family-2: oklch(0.74 0.14 30);
+  --family-3: oklch(0.74 0.14 305);
+  --family-4: oklch(0.74 0.14 200);
+  --family-5: oklch(0.74 0.14 80);
+  --family-6: oklch(0.74 0.14 350);
+  --family-7: oklch(0.74 0.14 120);
 }
 
 @theme inline {
@@ -174,6 +197,10 @@
   --color-timeline-link: var(--timeline-link);
   --color-timeline-partner: var(--timeline-partner);
 
+  --color-family: var(--family);
+  --color-family-soft: var(--family-soft);
+  --color-family-strong: var(--family-strong);
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -192,5 +219,33 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  [data-family] {
+    --family-soft: color-mix(in oklab, var(--family) 18%, var(--background));
+    --family-strong: color-mix(in oklab, var(--family) 36%, var(--background));
+  }
+  [data-family="0"] {
+    --family: var(--family-0);
+  }
+  [data-family="1"] {
+    --family: var(--family-1);
+  }
+  [data-family="2"] {
+    --family: var(--family-2);
+  }
+  [data-family="3"] {
+    --family: var(--family-3);
+  }
+  [data-family="4"] {
+    --family: var(--family-4);
+  }
+  [data-family="5"] {
+    --family: var(--family-5);
+  }
+  [data-family="6"] {
+    --family: var(--family-6);
+  }
+  [data-family="7"] {
+    --family: var(--family-7);
   }
 }

@@ -361,6 +361,28 @@ To add a component, run the shadcn CLI and then add an example of it to
 npx shadcn@latest add table
 ```
 
+## Family colors
+
+Each surname in a tree is a family with a color of its own, so that families
+are told apart at a glance. There are eight, `--family-0` to `--family-7` in
+`globals.css`, with lighter values for the dark theme.
+
+An element marked `data-family="3"` gets three colors to use as utilities:
+`family` (the color itself: outlines and dots), `family-soft` (a bar's fill)
+and `family-strong` (the selected bar's fill). Get the number from
+`useFamilyColor(person)` in `src/components/FamilyColors.tsx`; never pick a
+family color by hand.
+
+| Mark | Classes |
+| --- | --- |
+| A person's bar on the timeline | `fill-family-soft stroke-family` |
+| The selected bar | `fill-family-strong stroke-family`, with a thicker outline |
+| The dot before a name in a list | `size-2.5 rounded-full bg-family` |
+
+A person with no surname has no family: their bar keeps the `timeline-bar`
+tokens and their row has no dot. Color never stands alone: the surname is
+always beside it.
+
 ## Logo
 
 `Logo` in `src/components/Logo.tsx` is the mark, a tree with spreading
@@ -375,8 +397,8 @@ tokens plus five of its own, as `fill-*` and `stroke-*` utilities.
 
 | Mark | Token |
 | --- | --- |
-| A person's bar | `timeline-bar`, outlined with `timeline-bar-border` |
-| The selected bar | `timeline-bar-selected`, outlined with `primary` |
+| A person's bar | the family color (see Family colors); `timeline-bar`, outlined with `timeline-bar-border`, for a person with no surname |
+| The selected bar | a stronger fill and a thicker outline; `timeline-bar-selected`, outlined with `primary`, with no surname |
 | Dates estimated from relatives | the same bar with a dashed outline |
 | The line from parents to a child | `timeline-link`; `primary` when either end is selected |
 | A partnership | a double line in `timeline-partner` |

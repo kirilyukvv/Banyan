@@ -90,17 +90,39 @@ export async function createTree(name: string): Promise<TreeSummary> {
   return { id: data!.id, name: data!.name, role: "owner" };
 }
 
+/** Stores the color of one or more families of a tree. */
+export async function saveFamilyColors(
+  treeId: string,
+  colors: Record<string, number>,
+): Promise<void> {
+  const rows = Object.entries(colors).map(([family, color]) => ({
+    tree_id: treeId,
+    family,
+    color,
+  }));
+  if (rows.length === 0) return;
+  const { error } = await supabase()
+    .from("family_colors")
+    .upsert(rows, { onConflict: "tree_id,family" });
+  fail(error);
+}
+
 export async function fetchTree(treeId: string): Promise<TreeData> {
   const db = supabase();
-  const [people, links, partnerships] = await Promise.all([
+  const [people, links, partnerships, colors] = await Promise.all([
     db.from("people").select("*").eq("tree_id", treeId).order("created_at"),
     db.from("parent_links").select("*").eq("tree_id", treeId),
     db.from("partnerships").select("*").eq("tree_id", treeId),
+    db.from("family_colors").select("family, color").eq("tree_id", treeId),
   ]);
+  fail(colors.error);
   fail(people.error);
   fail(links.error);
   fail(partnerships.error);
   return {
+    familyColors: Object.fromEntries(
+      (colors.data ?? []).map((r) => [r.family as string, r.color as number]),
+    ),
     people: (people.data ?? []).map((r) => ({
       id: r.id,
       givenName: r.given_name,

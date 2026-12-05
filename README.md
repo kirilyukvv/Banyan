@@ -23,6 +23,10 @@ When a relative is added from someone's card, the form starts with what the
 link implies: the family name (in its male or female form), a Russian
 patronymic from the father's name, and for a partner the gender and city.
 
+Each surname is a family with its own color on the timeline and in lists.
+Colors are given out automatically, stay the same from then on, and can be
+changed from the card of anyone in the family.
+
 Not built yet: inviting relatives, photos and change history.
 
 ## Run locally
@@ -70,6 +74,8 @@ Add a component with `npx shadcn@latest add <name>`.
 - `src/lib/names.ts`: the guesses for a new relative's names; `npm test` checks it.
 - `src/components/UserMenu.tsx`: the app's one menu, under the person icon.
 - `src/lib/export.ts`: a tree as a JSON file.
+- `src/lib/families.ts`: which family a surname belongs to and how colors are
+  given out; `npm test` checks it.
 - `src/lib/import.ts`: reading GEDCOM, CSV and JSON files; `npm test` checks it.
 - `src/components/TimelineChart.tsx`: the pan-and-zoom timeline chart.
 - `src/components/MapView.tsx`: the Map tab, loaded when it is first opened.

@@ -2,6 +2,7 @@
 
 import { UserPlusIcon, UsersIcon } from "lucide-react";
 import { lazy, Suspense, useMemo, useState } from "react";
+import { FamilyColorsProvider } from "./FamilyColors";
 import { Header } from "./Header";
 import { PeopleList } from "./PeopleList";
 import {
@@ -23,6 +24,7 @@ import {
 } from "@/components/ui/empty";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useMediaQuery, useT } from "@/lib/i18n";
+import { assignFamilyColors } from "@/lib/families";
 import { buildRelations, layoutTimeline } from "@/lib/layout";
 import type { PersonDraft } from "@/lib/supabase/data";
 import type { Person, TreeData } from "@/lib/types";
@@ -48,9 +50,25 @@ export type TreeEditor = {
   deletePerson: (id: string) => Promise<boolean>;
   unlinkParent: (childId: string, parentId: string) => Promise<boolean>;
   unlinkPartnership: (partnershipId: string) => Promise<boolean>;
+  /** Changes the color of a family, by its key from `lib/families.ts`. */
+  setFamilyColor?: (family: string, color: number) => Promise<boolean>;
 };
 
-export function TreeWorkspace({
+/** The workspace, with the tree's family colors on hand for every view. */
+export function TreeWorkspace(props: React.ComponentProps<typeof Workspace>) {
+  const { people, familyColors } = props.tree;
+  const colors = useMemo(
+    () => assignFamilyColors(people, familyColors).colors,
+    [people, familyColors],
+  );
+  return (
+    <FamilyColorsProvider value={colors}>
+      <Workspace {...props} />
+    </FamilyColorsProvider>
+  );
+}
+
+function Workspace({
   tree,
   editor,
   title,
@@ -198,6 +216,7 @@ export function TreeWorkspace({
                   setForm({ kind: "edit", person: selected.person }),
                 onAddRelative: (relation) =>
                   setForm({ kind: "relative", of: selected.person, relation }),
+                onFamilyColor: editor.setFamilyColor,
                 onUnlinkParent: editor.unlinkParent,
                 onUnlinkPartner: (otherId) => {
                   const id = selected.person.id;

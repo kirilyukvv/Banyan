@@ -2,6 +2,7 @@
 
 import { MinusIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useFamilyColors } from "./FamilyColors";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import {
@@ -46,6 +47,7 @@ export function TimelineChart({
   onSelect: (id: string | null) => void;
 }) {
   const t = useT();
+  const familyOf = useFamilyColors();
   const svgRef = useRef<SVGSVGElement>(null);
   const initial: View = {
     k: 1,
@@ -230,9 +232,7 @@ export function TimelineChart({
                   x2={cx}
                   y1={rowMid(Math.min(...rows))}
                   y2={rowMid(Math.max(...rows))}
-                  className={
-                    active ? "stroke-primary" : "stroke-timeline-link"
-                  }
+                  className={active ? "stroke-primary" : "stroke-timeline-link"}
                   strokeWidth={active ? 2.5 : 1.5}
                 />
               </g>
@@ -246,6 +246,7 @@ export function TimelineChart({
             const y = rowTop(r.row);
             const selected = selectedId === r.person.id;
             const estimated = r.startEstimated || r.endEstimated;
+            const family = familyOf(r.person);
             return (
               <g
                 key={r.person.id}
@@ -268,10 +269,15 @@ export function TimelineChart({
                   width={w}
                   height={BAR_H}
                   rx="6"
+                  data-family={family}
                   className={
-                    selected
-                      ? "fill-timeline-bar-selected stroke-primary"
-                      : "fill-timeline-bar stroke-timeline-bar-border"
+                    family === undefined
+                      ? selected
+                        ? "fill-timeline-bar-selected stroke-primary"
+                        : "fill-timeline-bar stroke-timeline-bar-border"
+                      : selected
+                        ? "fill-family-strong stroke-family"
+                        : "fill-family-soft stroke-family"
                   }
                   strokeWidth={selected ? 2 : 1}
                   strokeDasharray={estimated ? "5 4" : undefined}

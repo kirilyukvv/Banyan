@@ -52,6 +52,8 @@ export type Partnership = {
 
 export type TreeData = {
   people: Person[];
+  /** The color of each family, by family key; see `lib/families.ts`. */
+  familyColors?: Record<string, number>;
   parentLinks: ParentLink[];
   partnerships: Partnership[];
 };

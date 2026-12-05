@@ -1,5 +1,6 @@
 "use client";
 
+import { useFamilyColor } from "./FamilyColors";
 import { Item, ItemContent, ItemTitle } from "@/components/ui/item";
 import { fullName, lifespan, shortName, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,7 @@ export function PersonItem({
   onSelect: (id: string) => void;
 }) {
   const t = useT();
+  const family = useFamilyColor(person);
   return (
     <Item
       variant="outline"
@@ -32,6 +34,14 @@ export function PersonItem({
         current && "border-primary",
       )}
     >
+      {family !== undefined && (
+        // The family's color; the surname beside it says the same in words.
+        <span
+          data-family={family}
+          aria-hidden="true"
+          className="size-2.5 shrink-0 rounded-full bg-family"
+        />
+      )}
       <ItemContent>
         <ItemTitle className="block w-auto">
           {detailed ? fullName(person) : shortName(person)}

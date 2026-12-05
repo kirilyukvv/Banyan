@@ -7,6 +7,8 @@ import {
   UserPlusIcon,
   XIcon,
 } from "lucide-react";
+import { useId } from "react";
+import { useFamilyColor } from "./FamilyColors";
 import { PersonItem } from "./PersonItem";
 import type { Relation } from "./PersonForm";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -23,6 +25,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { FAMILY_COLOR_COUNT, familyKey, familyName } from "@/lib/families";
 import { displayName, fill, formatDate, fullName, useT } from "@/lib/i18n";
 import type { Relations, Row } from "@/lib/layout";
 import type { Person } from "@/lib/types";
@@ -39,6 +43,8 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 export type PanelEditor = {
   onEdit: () => void;
   onAddRelative: (relation: Relation) => void;
+  /** Left out where family colors cannot be stored. */
+  onFamilyColor?: (family: string, color: number) => void;
   onUnlinkParent: (childId: string, parentId: string) => void;
   onUnlinkPartner: (otherId: string) => void;
 };
@@ -60,7 +66,10 @@ export function PersonPanel({
   onClose: () => void;
 }) {
   const t = useT();
+  const colorLabel = useId();
   const p = row.person;
+  const family = familyKey(p.surname);
+  const familyColor = useFamilyColor(p);
   const parents = relations.parents.get(p.id) ?? [];
   const siblings = new Set<string>();
   for (const parent of parents) {
@@ -205,7 +214,57 @@ export function PersonPanel({
             <dd>{p.residence.name}</dd>
           </>
         )}
+        {family !== null && familyColor !== undefined && (
+          <>
+            <dt className="text-muted-foreground">{t.family}</dt>
+            <dd className="flex items-center gap-1.5">
+              <span
+                data-family={familyColor}
+                aria-hidden="true"
+                className="size-2.5 shrink-0 rounded-full bg-family"
+              />
+              {familyName(p.surname)}
+            </dd>
+          </>
+        )}
       </dl>
+
+      {family !== null &&
+        familyColor !== undefined &&
+        editor?.onFamilyColor && (
+          <div className="flex flex-col gap-1.5">
+            <span id={colorLabel} className="text-xs text-muted-foreground">
+              {fill(t.familyColor, { name: familyName(p.surname) })}
+            </span>
+            <ToggleGroup
+              aria-labelledby={colorLabel}
+              variant="outline"
+              size="sm"
+              spacing={0}
+              value={[String(familyColor)]}
+              onValueChange={(value) => {
+                // Pressing the current color again changes nothing.
+                if (value[0] !== undefined) {
+                  editor.onFamilyColor?.(family, Number(value[0]));
+                }
+              }}
+            >
+              {Array.from({ length: FAMILY_COLOR_COUNT }, (_, color) => (
+                <ToggleGroupItem
+                  key={color}
+                  value={String(color)}
+                  aria-label={fill(t.colorNumber, { n: String(color + 1) })}
+                  className="flex-1"
+                >
+                  <span
+                    data-family={color}
+                    className="size-3.5 rounded-full bg-family"
+                  />
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
+        )}
 
       {(row.startEstimated || row.endEstimated) && (
         // A standing note, not a live announcement, so not role="alert".
