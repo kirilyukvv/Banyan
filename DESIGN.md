@@ -361,6 +361,13 @@ To add a component, run the shadcn CLI and then add an example of it to
 npx shadcn@latest add table
 ```
 
+## Logo
+
+`Logo` in `src/components/Logo.tsx` is the mark: a domed canopy split by
+branches, a trunk and two aerial roots. It takes the text color; beside the
+name it is `size-6 text-primary`. `src/app/icon.svg` is the same mark in white
+on the primary green, for the browser tab.
+
 ## Timeline
 
 The chart in `src/components/TimelineChart.tsx` is SVG. It uses the shared

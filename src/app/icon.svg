@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="7" fill="#12853f"/>
+  <g transform="translate(4.8 4.4) scale(0.7)" fill="#fff">
+    <mask id="m"><rect width="32" height="32" fill="#fff"/><path d="M16 15.5 8 4m8 11.5L24 4m-8 11.5L1 9m15 6.5L31 9" stroke="#000" stroke-width="1.5"/></mask>
+    <path d="M3 15a13 13 0 0 1 26 0z" mask="url(#m)"/>
+    <path d="M14 14h4v11.5h5a1 1 0 0 1 0 2H9a1 1 0 0 1 0-2h5zM6.500 14H8v9H6.500zM24 14h1.500v9H24z"/>
+  </g>
+</svg>
