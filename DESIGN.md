@@ -378,6 +378,7 @@ family color by hand.
 | A person's bar on the timeline | `fill-family-soft stroke-family` |
 | The selected bar | `fill-family-strong stroke-family`, with a thicker outline |
 | The dot before a name in a list | `size-2.5 rounded-full bg-family` |
+| A city on the map | a ring of `stroke-family` arcs, one per family living there, each as long as its share of the people; `stroke-muted-foreground` for people with no surname |
 
 A person with no surname has no family: their bar keeps the `timeline-bar`
 tokens and their row has no dot. Color never stands alone: the surname is

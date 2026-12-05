@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import topology from "world-atlas/countries-110m.json";
+import { useFamilyColors } from "./FamilyColors";
 import { PersonItem } from "./PersonItem";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,8 @@ const countries = feature(world, world.objects.countries)
 
 const MAX_K = 6;
 const MARKER_R = 12;
+/** The width of the family-colored ring around a city's number. */
+const RING = 4;
 
 function groupByCity(people: Person[]): City[] {
   const cities = new Map<string, City>();
@@ -82,6 +85,7 @@ export function MapView({
   onSelect: (id: string) => void;
 }) {
   const t = useT();
+  const familyOf = useFamilyColors();
   const svgRef = useRef<SVGSVGElement>(null);
   const card = useRef<HTMLElement>(null);
   const [size, setSize] = useState({ w: 960, h: 540 });
@@ -351,6 +355,21 @@ export function MapView({
             const count = fill(t.mapPeopleHere, {
               n: String(city.people.length),
             });
+            // How many of the people here belong to each family.
+            const byFamily = new Map<number | undefined, number>();
+            for (const person of city.people) {
+              const family = familyOf(person);
+              byFamily.set(family, (byFamily.get(family) ?? 0) + 1);
+            }
+            let start = 0;
+            const shares = [...byFamily]
+              .sort((a, b) => b[1] - a[1])
+              .map(([family, people]) => {
+                const length = (people / city.people.length) * 100;
+                const share = { family, start, length };
+                start += length;
+                return share;
+              });
             return (
               <g
                 key={city.key}
@@ -366,20 +385,44 @@ export function MapView({
                     setOpenKey(city.key);
                   }
                 }}
-                className="cursor-pointer outline-none [&:focus-visible>circle]:stroke-ring"
+                className="group cursor-pointer outline-none"
               >
+                {/* Shown while the city is open or holds keyboard focus */}
                 <circle
-                  r={MARKER_R}
+                  r={MARKER_R + 2.5}
                   className={
                     active
-                      ? "fill-primary stroke-ring stroke-[3px]"
-                      : "fill-primary stroke-background stroke-2"
+                      ? "fill-none stroke-ring stroke-[3px]"
+                      : "fill-none stroke-transparent stroke-[3px] group-focus-visible:stroke-ring"
                   }
                 />
+                <circle
+                  r={MARKER_R}
+                  className="fill-card stroke-background stroke-2"
+                />
+                {/* A ring in the colors of the families who live here, each
+                    arc as long as that family's share of the people. */}
+                {shares.map((share) => (
+                  <circle
+                    key={share.family ?? "none"}
+                    r={MARKER_R - RING / 2}
+                    pathLength={100}
+                    strokeDasharray={`${share.length} ${100 - share.length}`}
+                    strokeDashoffset={-share.start}
+                    strokeWidth={RING}
+                    transform="rotate(-90)"
+                    data-family={share.family}
+                    className={
+                      share.family === undefined
+                        ? "fill-none stroke-muted-foreground"
+                        : "fill-none stroke-family"
+                    }
+                  />
+                ))}
                 <text
                   textAnchor="middle"
                   dominantBaseline="central"
-                  className="fill-primary-foreground text-xs font-medium tabular-nums"
+                  className="fill-card-foreground text-xs font-medium tabular-nums"
                 >
                   {city.people.length}
                 </text>
