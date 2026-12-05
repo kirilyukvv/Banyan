@@ -2,6 +2,7 @@
 
 import { CalendarIcon } from "lucide-react";
 import { useId, useState } from "react";
+import type { DropdownProps } from "react-day-picker";
 import { enUS, ru } from "react-day-picker/locale";
 import { CityField } from "./CityField";
 import { Button } from "@/components/ui/button";
@@ -103,21 +104,121 @@ function dateText(d: FuzzyDate | undefined): DateText {
   return { text: parts.filter(Boolean).join("."), approx: Boolean(d?.approx) };
 }
 
-/** Splits what was typed into day, month and year, or nothing if it can't. */
+/**
+ * The mask of the date field: digits only, with the dots put in as
+ * day.month.year while typing.
+ */
+function maskDate(input: string): string {
+  // A pasted 1962-04-16 is turned round first.
+  const iso = /^\s*(\d{4})-(\d{2})-(\d{2})\s*$/.exec(input);
+  const digits = (iso ? iso[3] + iso[2] + iso[1] : input)
+    .replace(/\D/g, "")
+    .slice(0, 8);
+  return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)]
+    .filter(Boolean)
+    .join(".");
+}
+
+/**
+ * Splits the digits typed into day, month and year, or nothing if they are
+ * not a date. Four digits are a year alone and six are a month and a year,
+ * wherever the mask put its dots.
+ */
 function dateParts(
   text: string,
 ): { day: string; month: string; year: string } | null {
-  const parts = text
-    .trim()
-    .split(/[.,/\-\s]+/)
-    .filter(Boolean);
-  if (parts.length > 3 || parts.some((part) => !/^\d+$/.test(part))) {
+  if (/[^\d.\s]/.test(text)) return null;
+  const digits = text.replace(/\D/g, "");
+  const cut = { 0: 0, 4: 0, 6: 2, 8: 4 }[digits.length];
+  if (cut === undefined) return null;
+  const head = digits.slice(0, cut);
+  // Six digits that are not a month and a year are a date left unfinished.
+  if (digits.length === 6 && (Number(head) < 1 || Number(head) > 12)) {
     return null;
   }
-  // 1962-04-16 is read as well as 16.04.1962.
-  if (parts.length === 3 && parts[0].length === 4) parts.reverse();
-  const [year = "", month = "", day = ""] = parts.reverse();
-  return { day, month, year };
+  return {
+    day: head.slice(0, -2),
+    month: head.slice(-2),
+    year: digits.slice(cut),
+  };
+}
+
+/**
+ * The calendar's frame. The one `Calendar` defines is made anew on every
+ * render, which would rebuild the calendar, and close an open list, each
+ * time the form around it changes.
+ */
+function CalendarRoot({
+  rootRef,
+  ...props
+}: React.ComponentProps<"div"> & { rootRef?: React.Ref<HTMLDivElement> }) {
+  return <div data-slot="calendar" ref={rootRef} {...props} />;
+}
+
+/** A year alone, or a month and year, shown as such once typing stops. */
+function tidyDate(text: string): string {
+  const parts = dateParts(text);
+  // A date still being typed, such as 16.04.19, is left as it is.
+  if (!parts || parts.day || Number(parts.year) < 1000) return text;
+  if (parts.month && (Number(parts.month) < 1 || Number(parts.month) > 12)) {
+    return text;
+  }
+  return [parts.month, parts.year].filter(Boolean).join(".");
+}
+
+/**
+ * The month and year lists of the calendar, drawn with the design system's
+ * select in place of the browser's own.
+ */
+function CalendarDropdown({
+  options,
+  value,
+  onChange,
+  "aria-label": label,
+}: DropdownProps) {
+  const items = (options ?? []).map((option) => ({
+    value: String(option.value),
+    label: option.label,
+    disabled: option.disabled,
+  }));
+  return (
+    <Select
+      items={items}
+      value={String(value)}
+      onValueChange={(next) =>
+        // The calendar listens for the change event of a native select.
+        onChange?.({
+          target: { value: next },
+        } as React.ChangeEvent<HTMLSelectElement>)
+      }
+    >
+      {/* Raised above the calendar's arrow bar, which spans the caption. */}
+      <SelectTrigger
+        size="sm"
+        aria-label={label}
+        className="relative z-10 bg-popover"
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent
+        className="max-h-64 min-w-24"
+        align="start"
+        alignItemWithTrigger={false}
+      >
+        <SelectGroup>
+          {items.map((item) => (
+            <SelectItem
+              key={item.value}
+              value={item.value}
+              disabled={item.disabled}
+            >
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  );
 }
 
 /** Reads a typed date. Returns a message when it does not add up. */
@@ -197,7 +298,14 @@ function DateFields({
           placeholder={t.datePlaceholder}
           aria-invalid={error ? true : undefined}
           value={value.text}
-          onChange={(e) => onChange({ ...value, text: e.target.value })}
+          maxLength={10}
+          onChange={(e) =>
+            onChange({ ...value, text: maskDate(e.target.value) })
+          }
+          onBlur={() => {
+            const tidy = tidyDate(value.text);
+            if (tidy !== value.text) onChange({ ...value, text: tidy });
+          }}
         />
         <InputGroupAddon align="inline-end">
           <Popover open={open} onOpenChange={setOpen}>
@@ -212,6 +320,7 @@ function DateFields({
               <Calendar
                 mode="single"
                 captionLayout="dropdown"
+                components={calendarParts}
                 locale={locale === "ru" ? ru : enUS}
                 startMonth={new Date(FIRST_YEAR, 0)}
                 endMonth={today}
@@ -253,6 +362,8 @@ function DateFields({
     </Field>
   );
 }
+
+const calendarParts = { Dropdown: CalendarDropdown, Root: CalendarRoot };
 
 function titleFor(target: FormTarget, t: Dict): string {
   if (target.kind === "create") return t.addPerson;

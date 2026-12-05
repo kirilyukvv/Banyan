@@ -100,7 +100,8 @@ const en = {
   day: "Day",
   month: "Month",
   year: "Year",
-  dateHint: "Type 16.04.1962, 04.1962 or just 1962, or pick a day.",
+  dateHint:
+    "Day, month and year. The month and year (04.1962) or the year alone (1962) are enough.",
   datePlaceholder: "DD.MM.YYYY",
   pickDate: "Open the calendar",
   approximate: "The year is approximate",
@@ -290,7 +291,8 @@ const ru: typeof en = {
   day: "День",
   month: "Месяц",
   year: "Год",
-  dateHint: "Введите 16.04.1962, 04.1962 или только 1962, либо выберите день.",
+  dateHint:
+    "День, месяц и год. Достаточно месяца и года (04.1962) или одного года (1962).",
   datePlaceholder: "ДД.ММ.ГГГГ",
   pickDate: "Открыть календарь",
   approximate: "Год приблизительный",
