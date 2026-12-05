@@ -5,6 +5,7 @@ import { Header } from "./Header";
 import { PeopleList } from "./PeopleList";
 import { PersonPanel } from "./PersonPanel";
 import { TimelineChart } from "./TimelineChart";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useHydrated, useLocale, useMediaQuery, useT } from "@/lib/i18n";
 import { buildRelations, layoutTimeline } from "@/lib/layout";
 import { sampleTree } from "@/lib/sample-data";
@@ -33,13 +34,17 @@ function Workspace() {
   const selected = selectedId ? layout.byId.get(selectedId) : undefined;
 
   return (
-    <>
-      <Header view={view} onView={setChosenView} />
-      <p className="border-b border-line bg-bg px-4 py-1.5 text-xs text-muted">
+    <Tabs
+      value={view}
+      onValueChange={(next: ViewId) => setChosenView(next)}
+      className="min-h-0 flex-1 gap-0"
+    >
+      <Header />
+      <p className="border-b bg-muted/50 px-4 py-1.5 text-xs text-muted-foreground">
         {t.sampleNotice}
       </p>
       <main className="flex min-h-0 flex-1 flex-col md:flex-row">
-        {view === "timeline" ? (
+        <TabsContent value="timeline" className="flex min-h-0 min-w-0">
           <TimelineChart
             layout={layout}
             relations={relations}
@@ -47,13 +52,14 @@ function Workspace() {
             selectedId={selectedId}
             onSelect={setSelectedId}
           />
-        ) : (
+        </TabsContent>
+        <TabsContent value="people" className="flex min-h-0 min-w-0">
           <PeopleList
             people={tree.people}
             selectedId={selectedId}
             onSelect={setSelectedId}
           />
-        )}
+        </TabsContent>
         {selected && (
           <PersonPanel
             row={selected}
@@ -64,7 +70,7 @@ function Workspace() {
           />
         )}
       </main>
-    </>
+    </Tabs>
   );
 }
 
@@ -74,7 +80,7 @@ export function TreeWorkspace() {
   // so it renders only once the page is live.
   if (!hydrated) {
     return (
-      <div className="flex flex-1 items-center justify-center text-sm text-muted">
+      <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
         Banyan
       </div>
     );

@@ -1,8 +1,20 @@
 "use client";
 
-import { formatDate, fullName, lifespan, shortName, useT } from "@/lib/i18n";
+import { InfoIcon, XIcon } from "lucide-react";
+import { PersonItem } from "./PersonItem";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { formatDate, fullName, useT } from "@/lib/i18n";
 import type { Relations, Row } from "@/lib/layout";
 import type { Person } from "@/lib/types";
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return (
+    <h3 className="mb-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+      {children}
+    </h3>
+  );
+}
 
 export function PersonPanel({
   row,
@@ -30,25 +42,14 @@ export function PersonPanel({
   const group = (title: string, ids: string[]) =>
     ids.length > 0 && (
       <section>
-        <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">
-          {title}
-        </h3>
-        <ul className="flex flex-col gap-1">
+        <SectionTitle>{title}</SectionTitle>
+        <ul className="flex flex-col gap-1.5">
           {ids.map((id) => {
             const other = people.get(id);
             if (!other) return null;
             return (
               <li key={id}>
-                <button
-                  type="button"
-                  onClick={() => onSelect(id)}
-                  className="flex w-full items-baseline justify-between gap-3 rounded-md border border-line px-3 py-2 text-left hover:border-accent"
-                >
-                  <span>{shortName(other)}</span>
-                  <span className="shrink-0 text-xs text-muted">
-                    {lifespan(other, t)}
-                  </span>
-                </button>
+                <PersonItem person={other} onSelect={onSelect} />
               </li>
             );
           })}
@@ -59,45 +60,50 @@ export function PersonPanel({
   return (
     <aside
       aria-label={fullName(p)}
-      className="flex max-h-[60dvh] w-full shrink-0 flex-col gap-4 overflow-y-auto border-t border-line bg-panel p-4 md:max-h-none md:w-80 md:border-l md:border-t-0"
+      className="flex max-h-[60dvh] w-full shrink-0 flex-col gap-4 overflow-y-auto border-t bg-card p-4 text-card-foreground md:max-h-none md:w-80 md:border-t-0 md:border-l"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold leading-snug">{fullName(p)}</h2>
+          <h2 className="font-heading text-lg leading-snug font-semibold">
+            {fullName(p)}
+          </h2>
           {p.maidenName && (
-            <p className="text-sm text-muted">
+            <p className="text-sm text-muted-foreground">
               {t.nee} {p.maidenName}
             </p>
           )}
         </div>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={onClose}
           aria-label={t.close}
-          className="-mr-1 -mt-1 rounded-md px-2 py-1 text-xl leading-none text-muted hover:bg-line/60 hover:text-fg"
+          className="-mt-1 -mr-1"
         >
-          ×
-        </button>
+          <XIcon />
+        </Button>
       </div>
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt className="text-muted">{t.born}</dt>
+        <dt className="text-muted-foreground">{t.born}</dt>
         <dd>
           {formatDate(p.birth, t)}
           {p.birthPlace ? `, ${p.birthPlace}` : ""}
         </dd>
         {!p.living && (
           <>
-            <dt className="text-muted">{t.died}</dt>
+            <dt className="text-muted-foreground">{t.died}</dt>
             <dd>{formatDate(p.death, t)}</dd>
           </>
         )}
       </dl>
 
       {(row.startEstimated || row.endEstimated) && (
-        <p className="rounded-md bg-line/50 px-3 py-2 text-sm text-muted">
-          {t.estimated}
-        </p>
+        // A standing note, not a live announcement, so not role="alert".
+        <Alert role="note" className="bg-muted/50">
+          <InfoIcon />
+          <AlertDescription>{t.estimated}</AlertDescription>
+        </Alert>
       )}
 
       {group(t.parents, parents)}
@@ -107,10 +113,8 @@ export function PersonPanel({
 
       {p.notes && (
         <section>
-          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">
-            {t.notes}
-          </h3>
-          <p className="whitespace-pre-wrap text-sm">{p.notes}</p>
+          <SectionTitle>{t.notes}</SectionTitle>
+          <p className="text-sm whitespace-pre-wrap">{p.notes}</p>
         </section>
       )}
     </aside>

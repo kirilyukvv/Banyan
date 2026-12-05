@@ -1,7 +1,20 @@
 "use client";
 
+import { SearchIcon, SearchXIcon } from "lucide-react";
 import { useState } from "react";
-import { fullName, lifespan, useLocale, useT } from "@/lib/i18n";
+import { PersonItem } from "./PersonItem";
+import {
+  Empty,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import { fullName, useLocale, useT } from "@/lib/i18n";
 import type { Person } from "@/lib/types";
 
 export function PeopleList({
@@ -32,41 +45,37 @@ export function PeopleList({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder={t.search}
-        aria-label={t.search}
-        className="w-full max-w-xl rounded-md border border-line bg-panel px-3 py-2 outline-none focus:border-accent"
-      />
+      <InputGroup className="h-9 max-w-xl shrink-0 bg-card">
+        <InputGroupAddon>
+          <SearchIcon />
+        </InputGroupAddon>
+        <InputGroupInput
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t.search}
+          aria-label={t.search}
+        />
+      </InputGroup>
       {shown.length === 0 ? (
-        <p className="text-sm text-muted">{t.nothingFound}</p>
+        <Empty className="max-w-xl flex-none border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <SearchXIcon />
+            </EmptyMedia>
+            <EmptyTitle>{t.nothingFound}</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <ul className="flex max-w-xl flex-col gap-1.5">
           {shown.map((p) => (
             <li key={p.id}>
-              <button
-                type="button"
-                onClick={() => onSelect(p.id)}
-                aria-current={selectedId === p.id}
-                className={`flex w-full items-baseline justify-between gap-3 rounded-md border bg-panel px-3 py-2.5 text-left hover:border-accent ${
-                  selectedId === p.id ? "border-accent" : "border-line"
-                }`}
-              >
-                <span>
-                  {fullName(p)}
-                  {p.maidenName && (
-                    <span className="text-muted">
-                      {" "}
-                      ({t.nee} {p.maidenName})
-                    </span>
-                  )}
-                </span>
-                <span className="shrink-0 text-xs text-muted">
-                  {lifespan(p, t)}
-                </span>
-              </button>
+              <PersonItem
+                person={p}
+                detailed
+                current={selectedId === p.id}
+                onSelect={onSelect}
+              />
             </li>
           ))}
         </ul>

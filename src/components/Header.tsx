@@ -1,5 +1,8 @@
 "use client";
 
+import { ThemeMenu } from "./ThemeMenu";
+import { TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { setLocale, useLocale, useT } from "@/lib/i18n";
 import type { Locale } from "@/lib/types";
 
@@ -8,59 +11,57 @@ const locales: { id: Locale; label: string }[] = [
   { id: "ru", label: "РУ" },
 ];
 
-export function Header({
-  view,
-  onView,
-}: {
-  view: "timeline" | "people";
-  onView: (view: "timeline" | "people") => void;
-}) {
+/** The app bar. Its view tabs belong to the `Tabs` that wraps the workspace. */
+export function Header() {
   const t = useT();
   const locale = useLocale();
-  const tab = (id: "timeline" | "people", label: string) => (
-    <button
-      type="button"
-      onClick={() => onView(id)}
-      aria-pressed={view === id}
-      className={`rounded-md px-3 py-1.5 text-sm font-medium ${
-        view === id
-          ? "bg-accent text-bg"
-          : "text-muted hover:bg-line/60 hover:text-fg"
-      }`}
-    >
-      {label}
-    </button>
-  );
   return (
-    <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-2">
+    <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-card px-4 py-2 text-card-foreground">
       <div className="flex items-baseline gap-2">
-        <span className="text-lg font-semibold tracking-tight">
+        <span className="font-heading text-lg font-semibold tracking-tight">
           {t.appName}
         </span>
-        <span className="hidden text-sm text-muted sm:inline">{t.tagline}</span>
+        <span className="hidden text-sm text-muted-foreground sm:inline">
+          {t.tagline}
+        </span>
       </div>
-      <nav className="flex gap-1">
-        {tab("timeline", t.timeline)}
-        {tab("people", t.people)}
-      </nav>
-      <div
-        role="group"
-        aria-label={t.language}
-        className="ml-auto flex overflow-hidden rounded-md border border-line text-sm"
+      {/* On a phone the tabs take a full row of their own under the bar. */}
+      <TabsList
+        aria-label={t.view}
+        className="order-last w-full sm:order-none sm:w-fit"
       >
-        {locales.map((l) => (
-          <button
-            key={l.id}
-            type="button"
-            onClick={() => setLocale(l.id)}
-            aria-pressed={locale === l.id}
-            className={`px-2.5 py-1 ${
-              locale === l.id ? "bg-fg text-bg" : "text-muted hover:text-fg"
-            }`}
-          >
-            {l.label}
-          </button>
-        ))}
+        <TabsTrigger value="timeline" className="px-3">
+          {t.timeline}
+        </TabsTrigger>
+        <TabsTrigger value="people" className="px-3">
+          {t.people}
+        </TabsTrigger>
+      </TabsList>
+      <div className="ml-auto flex items-center gap-1">
+        <ToggleGroup
+          aria-label={t.language}
+          variant="outline"
+          size="sm"
+          spacing={0}
+          value={[locale]}
+          onValueChange={(value) => {
+            // Pressing the current language again leaves the group empty;
+            // one language always stays chosen.
+            const next = locales.find((l) => l.id === value[0]);
+            if (next) setLocale(next.id);
+          }}
+        >
+          {locales.map((l) => (
+            <ToggleGroupItem
+              key={l.id}
+              value={l.id}
+              className="text-muted-foreground aria-pressed:text-foreground"
+            >
+              {l.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <ThemeMenu />
       </div>
     </header>
   );
