@@ -1,7 +1,7 @@
 "use client";
 
 import { UserPlusIcon, UsersIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { Header } from "./Header";
 import { PeopleList } from "./PeopleList";
 import {
@@ -27,7 +27,12 @@ import { buildRelations, layoutTimeline } from "@/lib/layout";
 import type { PersonDraft } from "@/lib/supabase/data";
 import type { Person, TreeData } from "@/lib/types";
 
-type ViewId = "timeline" | "people";
+// The map and its country outlines load only when the Map tab is opened.
+const MapView = lazy(() =>
+  import("./MapView").then((m) => ({ default: m.MapView })),
+);
+
+type ViewId = "timeline" | "people" | "map";
 
 /**
  * Changes a person with edit rights can make. Saving resolves to the saved
@@ -169,6 +174,16 @@ export function TreeWorkspace({
                 selectedId={selectedId}
                 onSelect={setSelectedId}
               />
+            </TabsContent>
+            <TabsContent value="map" className="flex min-h-0 min-w-0">
+              <Suspense fallback={null}>
+                <MapView
+                  people={tree.people}
+                  canEdit={Boolean(editor)}
+                  selectedId={selectedId}
+                  onSelect={setSelectedId}
+                />
+              </Suspense>
             </TabsContent>
           </>
         )}

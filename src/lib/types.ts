@@ -8,6 +8,13 @@ export type FuzzyDate = {
   approx?: boolean;
 };
 
+/** A place on the map: the name shown and where it is. */
+export type Place = {
+  name: string;
+  lat: number;
+  lng: number;
+};
+
 export type Gender = "female" | "male" | "other" | "unknown";
 
 export type Person = {
@@ -20,6 +27,8 @@ export type Person = {
   birth?: FuzzyDate;
   death?: FuzzyDate;
   birthPlace?: string;
+  /** The city where the person lives, or lived. */
+  residence?: Place;
   living: boolean;
   notes?: string;
 };

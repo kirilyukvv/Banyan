@@ -35,6 +35,9 @@ export function Header({
         <TabsTrigger value="people" className="px-3">
           {t.people}
         </TabsTrigger>
+        <TabsTrigger value="map" className="px-3">
+          {t.map}
+        </TabsTrigger>
       </TabsList>
       <div className="ml-auto flex items-center gap-1">
         {actions}

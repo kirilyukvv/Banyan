@@ -197,6 +197,14 @@ export function PersonPanel({
             <dd>{formatDate(p.death, t)}</dd>
           </>
         )}
+        {p.residence && (
+          <>
+            <dt className="text-muted-foreground">
+              {p.living ? t.livesIn : t.livedIn}
+            </dt>
+            <dd>{p.residence.name}</dd>
+          </>
+        )}
       </dl>
 
       {(row.startEstimated || row.endEstimated) && (

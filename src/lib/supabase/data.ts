@@ -111,6 +111,16 @@ export async function fetchTree(treeId: string): Promise<TreeData> {
       birth: fromColumns(r.birth_date, r.birth_precision),
       death: fromColumns(r.death_date, r.death_precision),
       birthPlace: r.birth_place ?? undefined,
+      residence:
+        r.residence_place !== null &&
+        r.residence_lat !== null &&
+        r.residence_lng !== null
+          ? {
+              name: r.residence_place,
+              lat: r.residence_lat,
+              lng: r.residence_lng,
+            }
+          : undefined,
       living: r.is_living,
       notes: r.notes ?? undefined,
     })),
@@ -143,6 +153,9 @@ function personColumns(p: PersonDraft) {
     birth_date: birth.date,
     birth_precision: birth.precision,
     birth_place: text(p.birthPlace),
+    residence_place: p.residence?.name ?? null,
+    residence_lat: p.residence?.lat ?? null,
+    residence_lng: p.residence?.lng ?? null,
     death_date: death.date,
     death_precision: death.precision,
     is_living: p.living,

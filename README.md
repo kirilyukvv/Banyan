@@ -13,6 +13,10 @@ read-only sample family.
 People can also be imported from a GEDCOM, CSV or JSON file; `docs/IMPORT.md`
 describes the three formats.
 
+Each person can have a city of residence, found by name in the form. The Map
+tab shows those cities on a plain world map of country outlines; it does not
+pan or zoom, and cities too close to draw apart share one dot.
+
 Not built yet: inviting relatives, photos, change history, and export.
 
 ## Run locally
@@ -59,6 +63,8 @@ Add a component with `npx shadcn@latest add <name>`.
 - `src/components/PersonForm.tsx`: the form for adding and editing a person.
 - `src/lib/import.ts`: reading GEDCOM, CSV and JSON files; `npm test` checks it.
 - `src/components/TimelineChart.tsx`: the pan-and-zoom timeline chart.
+- `src/components/MapView.tsx`: the Map tab, loaded when it is first opened.
+- `src/lib/geocode.ts`: city search through the Open-Meteo geocoding service.
 - `supabase/migrations/0001_init.sql`: database tables and access rules
   (viewer, editor and owner roles per tree).
 

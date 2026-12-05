@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { CityField } from "./CityField";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -43,7 +44,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { type Dict, displayName, fill, lifespan, useT } from "@/lib/i18n";
 import type { PersonDraft } from "@/lib/supabase/data";
-import type { FuzzyDate, Gender, Person } from "@/lib/types";
+import type { FuzzyDate, Gender, Person, Place } from "@/lib/types";
 
 export type Relation = "parent" | "partner" | "child" | "sibling";
 
@@ -207,6 +208,9 @@ function FormBody({
   const [maidenName, setMaidenName] = useState(editing?.maidenName ?? "");
   const [gender, setGender] = useState<Gender>(editing?.gender ?? "unknown");
   const [birthPlace, setBirthPlace] = useState(editing?.birthPlace ?? "");
+  const [residence, setResidence] = useState<Place | undefined>(
+    editing?.residence,
+  );
   const [birth, setBirth] = useState(dateText(editing?.birth));
   // Until the switch is touched, a new person counts as living unless the
   // birth year entered is too long ago for that.
@@ -277,6 +281,7 @@ function FormBody({
         gender,
         birth: b.date,
         birthPlace,
+        residence,
         living,
         death: d.date,
         notes,
@@ -415,6 +420,7 @@ function FormBody({
                 error={errors.birth}
               />
               {text("place", t.birthPlace, birthPlace, setBirthPlace)}
+              <CityField value={residence} onChange={setResidence} />
               <Field orientation="horizontal">
                 <Switch
                   id={`${id}-living`}

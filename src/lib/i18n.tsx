@@ -131,6 +131,25 @@ const en = {
   retry: "Try again",
   viewerNote: "You can view this tree but not change it.",
   unnamed: "Unnamed",
+  map: "Map",
+  residence: "City of residence",
+  residenceHint:
+    "Where they live, or lived. Type at least two letters and pick a city.",
+  residenceSearch: "Search for a city",
+  residenceNone:
+    "No city found. Check the spelling or try a larger town nearby.",
+  residenceFailed: "City search is not available right now.",
+  residenceClear: "Remove the city",
+  livesIn: "Lives in",
+  livedIn: "Lived in",
+  mapEmptyTitle: "No cities yet",
+  mapEmptyIntro:
+    "Open a person, choose Edit and set their city of residence. They will appear here.",
+  mapEmptyViewer: "Nobody in this tree has a city of residence yet.",
+  mapLabel: "Map of the cities where relatives live",
+  mapPeopleHere: "{n} people",
+  mapWithoutCity: "Without a city: {n}",
+  mapCities: "Cities",
   importData: "Import data",
   importIntro:
     "Add people from a file to “{tree}”. People already in the tree are kept, and the import does not look for duplicates.",
@@ -297,6 +316,25 @@ const ru: typeof en = {
   retry: "Повторить",
   viewerNote: "Вы можете смотреть это древо, но не менять его.",
   unnamed: "Без имени",
+  map: "Карта",
+  residence: "Город проживания",
+  residenceHint:
+    "Где живёт или жил(а). Введите хотя бы две буквы и выберите город.",
+  residenceSearch: "Поиск города",
+  residenceNone:
+    "Город не найден. Проверьте написание или попробуйте город покрупнее рядом.",
+  residenceFailed: "Поиск городов сейчас недоступен.",
+  residenceClear: "Убрать город",
+  livesIn: "Живёт в",
+  livedIn: "Жил(а) в",
+  mapEmptyTitle: "Городов пока нет",
+  mapEmptyIntro:
+    "Откройте человека, нажмите «Изменить» и укажите город проживания. Он появится здесь.",
+  mapEmptyViewer: "Ни у кого в этом древе пока не указан город проживания.",
+  mapLabel: "Карта городов, где живут родственники",
+  mapPeopleHere: "Людей: {n}",
+  mapWithoutCity: "Без города: {n}",
+  mapCities: "Города",
   importData: "Импорт данных",
   importIntro:
     "Добавить людей из файла в «{tree}». Те, кто уже есть в древе, остаются; дубликаты при импорте не ищутся.",
