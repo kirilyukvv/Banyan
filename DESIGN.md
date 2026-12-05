@@ -363,8 +363,8 @@ npx shadcn@latest add table
 
 ## Logo
 
-`Logo` in `src/components/Logo.tsx` is the mark: a domed canopy split by
-branches, a trunk and two aerial roots. It takes the text color; beside the
+`Logo` in `src/components/Logo.tsx` is the mark, a tree with spreading
+branches, drawn by the owner. Do not redraw or restyle it. It takes the text color; beside the
 name it is `size-6 text-primary`. `src/app/icon.svg` is the same mark in white
 on the primary green, for the browser tab.
 
