@@ -403,6 +403,7 @@ tokens plus five of its own, as `fill-*` and `stroke-*` utilities.
 | Dates estimated from relatives | the same bar with a dashed outline |
 | The line from parents to a child | `timeline-link`; `primary` when either end is selected |
 | A partnership | a double line in `timeline-partner` |
+| A partnership that ended | the same double line, dashed |
 | Today | a dashed line in `primary` |
 | Year grid and ruler | `border`, with years in `muted-foreground` |
 

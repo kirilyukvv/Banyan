@@ -30,6 +30,7 @@ export type ImportData = {
     a: string;
     b: string;
     kind: "married" | "partners";
+    ended?: boolean;
     start?: FuzzyDate;
     end?: FuzzyDate;
   }[];
@@ -83,6 +84,7 @@ type RawData = {
     a: string;
     b: string;
     kind: "married" | "partners";
+    ended?: boolean;
     start?: FuzzyDate | null;
     end?: FuzzyDate | null;
   }[];
@@ -392,6 +394,7 @@ function parseJson(source: string, currentYear: number): ImportResult {
     b: text(p.b),
     kind: p.kind === "partners" ? ("partners" as const) : ("married" as const),
     start: d(p.start),
+    ended: parseBoolean(p.ended),
     end: d(p.end),
   }));
   return finalize("json", { people, parentLinks, partnerships }, currentYear);

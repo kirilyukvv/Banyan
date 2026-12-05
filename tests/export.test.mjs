@@ -10,7 +10,10 @@ const tree = {
     { id: "c", givenName: "Пётр", surname: "Орлов", gender: "unknown", living: true },
   ],
   parentLinks: [{ childId: "b", parentId: "a", kind: "adoptive" }],
-  partnerships: [{ id: "p", a: "a", b: "c", kind: "partners", start: { year: 1920 } }],
+  partnerships: [
+    { id: "p", a: "a", b: "c", kind: "partners", start: { year: 1920 } },
+    { id: "q", a: "a", b: "b", kind: "married", ended: true },
+  ],
 };
 const result = parseImport("tree.json", exportJson(tree), 2026);
 assert.equal(result.ok, true);
@@ -21,5 +24,8 @@ assert.deepEqual(
   plain(tree.people),
 );
 assert.deepEqual(plain(data.parentLinks), [{ child: "b", parent: "a", kind: "adoptive" }]);
-assert.deepEqual(plain(data.partnerships), [{ a: "a", b: "c", kind: "partners", start: { year: 1920 } }]);
+assert.deepEqual(plain(data.partnerships), [
+  { a: "a", b: "c", kind: "partners", start: { year: 1920 } },
+  { a: "a", b: "b", kind: "married", ended: true },
+]);
 console.log("all export tests passed");

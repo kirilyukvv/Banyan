@@ -315,6 +315,8 @@ export function TimelineChart({
             const [top, bottom] = a.row < b.row ? [a, b] : [b, a];
             const y1 = rowTop(top.row) + BAR_H;
             const y2 = rowTop(bottom.row);
+            // A partnership that is over is drawn dashed.
+            const dash = p.ended ? "3 3" : undefined;
             return (
               <g key={p.id} pointerEvents="none">
                 <line
@@ -324,6 +326,7 @@ export function TimelineChart({
                   y2={y2}
                   className="stroke-timeline-partner"
                   strokeWidth="1.5"
+                  strokeDasharray={dash}
                 />
                 <line
                   x1={px + 2}
@@ -332,6 +335,7 @@ export function TimelineChart({
                   y2={y2}
                   className="stroke-timeline-partner"
                   strokeWidth="1.5"
+                  strokeDasharray={dash}
                 />
                 <circle
                   cx={px}

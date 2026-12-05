@@ -157,6 +157,7 @@ export async function fetchTree(treeId: string): Promise<TreeData> {
       b: r.person_b,
       kind: r.kind,
       start: fromColumns(r.start_date, r.start_precision),
+      ended: Boolean(r.ended) || r.end_date !== null,
       end: fromColumns(r.end_date, r.end_precision),
     })),
   };
@@ -252,6 +253,20 @@ export async function addPartnership(
   fail(error);
 }
 
+/** Marks a partnership as over, or as going on again. */
+export async function setPartnershipEnded(
+  id: string,
+  ended: boolean,
+  end?: FuzzyDate,
+) {
+  const date = toColumns(ended ? end : undefined);
+  const { error } = await supabase()
+    .from("partnerships")
+    .update({ ended, end_date: date.date, end_precision: date.precision })
+    .eq("id", id);
+  fail(error);
+}
+
 export async function removePartnership(id: string) {
   const { error } = await supabase().from("partnerships").delete().eq("id", id);
   fail(error);
@@ -305,6 +320,7 @@ export async function importTree(treeId: string, data: ImportData) {
         kind: p.kind,
         start_date: start.date,
         start_precision: start.precision,
+        ended: Boolean(p.ended) || end.date !== null,
         end_date: end.date,
         end_precision: end.precision,
       };

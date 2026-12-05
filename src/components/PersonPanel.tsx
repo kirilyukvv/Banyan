@@ -1,18 +1,36 @@
 "use client";
 
 import {
+  HeartCrackIcon,
   InfoIcon,
   PencilIcon,
+  Undo2Icon,
   UnlinkIcon,
   UserPlusIcon,
   XIcon,
 } from "lucide-react";
-import { useId } from "react";
+import { Fragment, useId, useState } from "react";
 import { useFamilyColor } from "./FamilyColors";
 import { PersonItem } from "./PersonItem";
 import type { Relation } from "./PersonForm";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,7 +47,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FAMILY_COLOR_COUNT, familyKey, familyName } from "@/lib/families";
 import { displayName, fill, formatDate, fullName, useT } from "@/lib/i18n";
 import type { Relations, Row } from "@/lib/layout";
-import type { Person } from "@/lib/types";
+import type { FuzzyDate, Partnership, Person } from "@/lib/types";
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
@@ -47,12 +65,19 @@ export type PanelEditor = {
   onFamilyColor?: (family: string, color: number) => void;
   onUnlinkParent: (childId: string, parentId: string) => void;
   onUnlinkPartner: (otherId: string) => void;
+  /** Left out where a partnership's end cannot be stored. */
+  onEndPartnership?: (
+    partnershipId: string,
+    ended: boolean,
+    end?: FuzzyDate,
+  ) => void;
 };
 
 export function PersonPanel({
   row,
   people,
   relations,
+  partnerships,
   editor,
   onSelect,
   onClose,
@@ -60,6 +85,7 @@ export function PersonPanel({
   row: Row;
   people: Map<string, Person>;
   relations: Relations;
+  partnerships: Partnership[];
   /** Left out when the tree is read-only. */
   editor?: PanelEditor;
   onSelect: (id: string) => void;
@@ -67,6 +93,7 @@ export function PersonPanel({
 }) {
   const t = useT();
   const colorLabel = useId();
+  const endField = useId();
   const p = row.person;
   const family = familyKey(p.surname);
   const familyColor = useFamilyColor(p);
@@ -78,10 +105,54 @@ export function PersonPanel({
     }
   }
 
+  // The person's partnerships, by the other person in each.
+  const withPartner = new Map<string, Partnership>();
+  for (const partnership of partnerships) {
+    if (partnership.a === p.id) withPartner.set(partnership.b, partnership);
+    if (partnership.b === p.id) withPartner.set(partnership.a, partnership);
+  }
+  const allPartners = relations.partners.get(p.id) ?? [];
+  const current = allPartners.filter((id) => !withPartner.get(id)?.ended);
+  const former = allPartners.filter((id) => withPartner.get(id)?.ended);
+
+  // Children, grouped by their other parent when there is more than one.
+  const kids = relations.children.get(p.id) ?? [];
+  const byOtherParent = new Map<string, string[]>();
+  for (const kid of kids) {
+    const other =
+      (relations.parents.get(kid) ?? []).find((id) => id !== p.id) ?? "";
+    byOtherParent.set(other, [...(byOtherParent.get(other) ?? []), kid]);
+  }
+
+  const [ending, setEnding] = useState<string | null>(null);
+  const [endYear, setEndYear] = useState("");
+  const [endError, setEndError] = useState(false);
+  const endingWith = ending ? people.get(ending) : undefined;
+
+  /** A small button beside a relative's row. */
+  const rowButton = (label: string, icon: React.ReactNode, act: () => void) => (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={label}
+            onClick={act}
+          />
+        }
+      >
+        {icon}
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+
   const group = (
     title: string,
     ids: string[],
     onUnlink?: (otherId: string) => void,
+    extra?: (other: Person) => React.ReactNode,
   ) =>
     ids.length > 0 && (
       <section>
@@ -96,23 +167,9 @@ export function PersonPanel({
                 <div className="min-w-0 flex-1">
                   <PersonItem person={other} onSelect={onSelect} />
                 </div>
-                {onUnlink && (
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={label}
-                          onClick={() => onUnlink(id)}
-                        />
-                      }
-                    >
-                      <UnlinkIcon />
-                    </TooltipTrigger>
-                    <TooltipContent>{label}</TooltipContent>
-                  </Tooltip>
-                )}
+                {extra?.(other)}
+                {onUnlink &&
+                  rowButton(label, <UnlinkIcon />, () => onUnlink(id))}
               </li>
             );
           })}
@@ -281,14 +338,51 @@ export function PersonPanel({
       )}
       {group(
         t.partners,
-        relations.partners.get(p.id) ?? [],
+        current,
         editor?.onUnlinkPartner,
+        editor?.onEndPartnership &&
+          ((other) =>
+            rowButton(
+              fill(t.markSeparated, { name: displayName(other, t) }),
+              <HeartCrackIcon />,
+              () => {
+                setEndYear("");
+                setEndError(false);
+                setEnding(other.id);
+              },
+            )),
       )}
       {group(
-        t.children,
-        relations.children.get(p.id) ?? [],
-        editor && ((id) => editor.onUnlinkParent(id, p.id)),
+        t.formerPartners,
+        former,
+        editor?.onUnlinkPartner,
+        editor?.onEndPartnership &&
+          ((other) =>
+            rowButton(
+              fill(t.undoSeparated, { name: displayName(other, t) }),
+              <Undo2Icon />,
+              () =>
+                editor.onEndPartnership?.(withPartner.get(other.id)!.id, false),
+            )),
       )}
+      {[...byOtherParent].map(([otherId, ids]) => {
+        const other = people.get(otherId);
+        const title =
+          byOtherParent.size === 1
+            ? t.children
+            : other
+              ? fill(t.childrenWith, { name: displayName(other, t) })
+              : t.childrenOther;
+        return (
+          <Fragment key={otherId}>
+            {group(
+              title,
+              ids,
+              editor && ((id) => editor.onUnlinkParent(id, p.id)),
+            )}
+          </Fragment>
+        );
+      })}
       {group(t.siblings, [...siblings])}
 
       {p.notes && (
@@ -297,6 +391,71 @@ export function PersonPanel({
           <p className="text-sm whitespace-pre-wrap">{p.notes}</p>
         </section>
       )}
+
+      <Dialog
+        open={endingWith !== undefined}
+        onOpenChange={(open) => !open && setEnding(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t.separationTitle}</DialogTitle>
+            <DialogDescription>
+              {endingWith &&
+                fill(t.separationIntro, {
+                  a: displayName(p, t),
+                  b: displayName(endingWith, t),
+                })}
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            noValidate
+            className="flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const year = endYear.trim();
+              const valid =
+                !year ||
+                (/^\d{4}$/.test(year) &&
+                  Number(year) >= 1000 &&
+                  Number(year) <= new Date().getFullYear());
+              if (!valid || !ending) return setEndError(!valid);
+              editor?.onEndPartnership?.(
+                withPartner.get(ending)!.id,
+                true,
+                year ? { year: Number(year) } : undefined,
+              );
+              setEnding(null);
+            }}
+          >
+            <Field data-invalid={endError ? true : undefined}>
+              <FieldLabel htmlFor={endField}>{t.separationYear}</FieldLabel>
+              <Input
+                id={endField}
+                inputMode="numeric"
+                maxLength={4}
+                autoComplete="off"
+                value={endYear}
+                aria-invalid={endError ? true : undefined}
+                onChange={(e) => {
+                  setEndYear(e.target.value);
+                  setEndError(false);
+                }}
+              />
+              {endError ? (
+                <FieldError>{t.errorYear}</FieldError>
+              ) : (
+                <FieldDescription>{t.separationYearHint}</FieldDescription>
+              )}
+            </Field>
+            <DialogFooter>
+              <DialogClose render={<Button variant="outline" />}>
+                {t.cancel}
+              </DialogClose>
+              <Button type="submit">{t.save}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </aside>
   );
 }

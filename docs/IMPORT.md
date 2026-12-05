@@ -131,6 +131,7 @@ again, into the same account or another one.
 | `partnerships[].a`, `b` | text | Ids of the two partners. |
 | `partnerships[].kind` | text | `married` (the default) or `partners`. |
 | `partnerships[].start`, `end` | text | Optional dates. |
+| `partnerships[].ended` | true/false | `true` for a divorce or separation. A partnership with an `end` date counts as ended too. |
 
 ## GEDCOM
 

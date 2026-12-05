@@ -27,7 +27,7 @@ import { useMediaQuery, useT } from "@/lib/i18n";
 import { assignFamilyColors } from "@/lib/families";
 import { buildRelations, layoutTimeline } from "@/lib/layout";
 import type { PersonDraft } from "@/lib/supabase/data";
-import type { Person, TreeData } from "@/lib/types";
+import type { FuzzyDate, Person, TreeData } from "@/lib/types";
 
 // The map and its country outlines load only when the Map tab is opened.
 const MapView = lazy(() =>
@@ -50,6 +50,12 @@ export type TreeEditor = {
   deletePerson: (id: string) => Promise<boolean>;
   unlinkParent: (childId: string, parentId: string) => Promise<boolean>;
   unlinkPartnership: (partnershipId: string) => Promise<boolean>;
+  /** Marks a partnership as over (divorce, separation) or going on again. */
+  endPartnership?: (
+    partnershipId: string,
+    ended: boolean,
+    end?: FuzzyDate,
+  ) => Promise<boolean>;
   /** Changes the color of a family, by its key from `lib/families.ts`. */
   setFamilyColor?: (family: string, color: number) => Promise<boolean>;
 };
@@ -210,6 +216,7 @@ function Workspace({
             row={selected}
             people={people}
             relations={relations}
+            partnerships={tree.partnerships}
             editor={
               editor && {
                 onEdit: () =>
@@ -217,6 +224,7 @@ function Workspace({
                 onAddRelative: (relation) =>
                   setForm({ kind: "relative", of: selected.person, relation }),
                 onFamilyColor: editor.setFamilyColor,
+                onEndPartnership: editor.endPartnership,
                 onUnlinkParent: editor.unlinkParent,
                 onUnlinkPartner: (otherId) => {
                   const id = selected.person.id;

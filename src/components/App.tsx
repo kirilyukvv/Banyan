@@ -35,6 +35,7 @@ import {
   removeParentLink,
   removePartnership,
   saveFamilyColors,
+  setPartnershipEnded,
   supabase,
   type TreeSummary,
   updatePerson,
@@ -198,6 +199,11 @@ function SignedIn({ session }: { session: Session }) {
       setFamilyColor: async (family, color) =>
         (await run(async () => {
           await saveFamilyColors(treeId, { [family]: color });
+          return true;
+        })) ?? false,
+      endPartnership: async (id, ended, end) =>
+        (await run(async () => {
+          await setPartnershipEnded(id, ended, end);
           return true;
         })) ?? false,
       unlinkPartnership: async (id) =>

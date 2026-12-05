@@ -47,6 +47,8 @@ export type Partnership = {
   b: string;
   kind: "married" | "partners";
   start?: FuzzyDate;
+  /** The two divorced or separated; `end` says when, if that is known. */
+  ended?: boolean;
   end?: FuzzyDate;
 };
 

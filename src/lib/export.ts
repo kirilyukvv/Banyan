@@ -31,6 +31,7 @@ export function exportJson(tree: TreeData): string {
         b: p.b,
         kind: p.kind,
         start: p.start,
+        ended: p.ended || undefined,
         end: p.end,
       })),
     },
