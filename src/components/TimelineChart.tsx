@@ -1,6 +1,6 @@
 "use client";
 
-import { MinusIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
+import { GlobeIcon, MinusIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useFamilyColors } from "./FamilyColors";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { lifespan, maidenOf, fullName, useT } from "@/lib/i18n";
+import { WORLD_EVENTS, placeEvents } from "@/lib/events";
+import { lifespan, maidenOf, fullName, useLocale, useT } from "@/lib/i18n";
 import type { Layout, Relations } from "@/lib/layout";
 import type { Partnership } from "@/lib/types";
 
@@ -21,6 +22,10 @@ const AXIS_H = 34;
 const PAD = 24;
 const MIN_K = 0.25;
 const MAX_K = 12;
+/** Rows of world event names under the year ruler, and the height of one. */
+const EVENT_LANES = 3;
+const EVENT_LANE_H = 16;
+const EVENTS_KEY = "banyan.events";
 const TICK_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200];
 
 type View = { k: number; tx: number; ty: number };
@@ -56,6 +61,19 @@ export function TimelineChart({
   };
   const [view, setView] = useState<View>(initial);
   const [width, setWidth] = useState(1200);
+  const locale = useLocale();
+  // World events are shown until the reader turns them off.
+  const [showEvents, setShowEvents] = useState(
+    () =>
+      typeof window === "undefined" ||
+      window.localStorage.getItem(EVENTS_KEY) !== "off",
+  );
+  const toggleEvents = () => {
+    window.localStorage.setItem(EVENTS_KEY, showEvents ? "off" : "on");
+    setShowEvents(!showEvents);
+  };
+  // Where the ruler ends and the bars begin.
+  const top = AXIS_H + (showEvents ? EVENT_LANES * EVENT_LANE_H + 6 : 0);
 
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef({ moved: 0, target: null as string | null, pinch: 0 });
@@ -87,7 +105,7 @@ export function TimelineChart({
   }, []);
 
   const x = (year: number) => year * PX_PER_YEAR * view.k + view.tx;
-  const rowTop = (row: number) => AXIS_H + 12 + row * ROW_H + view.ty;
+  const rowTop = (row: number) => top + 12 + row * ROW_H + view.ty;
   const rowMid = (row: number) => rowTop(row) + BAR_H / 2;
 
   const pinchDistance = () => {
@@ -148,6 +166,18 @@ export function TimelineChart({
     ticks.push(y);
   }
 
+  const placed = showEvents
+    ? placeEvents(
+        WORLD_EVENTS,
+        x,
+        locale,
+        // An event still going on ends at the line for today.
+        layout.maxYear - 1,
+        width,
+        EVENT_LANES,
+      )
+    : [];
+
   const zoomButton = (
     label: string,
     icon: React.ReactNode,
@@ -185,7 +215,7 @@ export function TimelineChart({
       >
         <defs>
           <clipPath id="banyan-body">
-            <rect x="0" y={AXIS_H} width="100%" height="100%" />
+            <rect x="0" y={top} width="100%" height="100%" />
           </clipPath>
         </defs>
 
@@ -195,7 +225,7 @@ export function TimelineChart({
             key={year}
             x1={x(year)}
             x2={x(year)}
-            y1={AXIS_H}
+            y1={top}
             y2="100%"
             className="stroke-border"
             strokeWidth="1"
@@ -203,11 +233,45 @@ export function TimelineChart({
         ))}
 
         <g clipPath="url(#banyan-body)">
+          {/* World events: a band for one that lasted, a line for a moment */}
+          {placed.map(({ event, x1, x2 }) =>
+            x2 > x1 ? (
+              <rect
+                key={event.id}
+                data-event={event.id}
+                x={x1}
+                y={top}
+                width={x2 - x1}
+                height="100%"
+                className={
+                  event.kind === "hardship"
+                    ? "fill-destructive/10"
+                    : "fill-primary/10"
+                }
+              />
+            ) : (
+              <line
+                key={event.id}
+                data-event={event.id}
+                x1={x1}
+                x2={x1}
+                y1={top}
+                y2="100%"
+                className={
+                  event.kind === "hardship"
+                    ? "stroke-destructive/50"
+                    : "stroke-primary/50"
+                }
+                strokeWidth="1.5"
+                strokeDasharray="2 4"
+              />
+            ),
+          )}
           {/* Today */}
           <line
             x1={x(layout.maxYear)}
             x2={x(layout.maxYear)}
-            y1={AXIS_H}
+            y1={top}
             y2="100%"
             className="stroke-primary"
             strokeWidth="1.5"
@@ -415,14 +479,8 @@ export function TimelineChart({
         </g>
 
         {/* Year ruler, fixed to the top */}
-        <rect x="0" y="0" width="100%" height={AXIS_H} className="fill-card" />
-        <line
-          x1="0"
-          x2="100%"
-          y1={AXIS_H}
-          y2={AXIS_H}
-          className="stroke-border"
-        />
+        <rect x="0" y="0" width="100%" height={top} className="fill-card" />
+        <line x1="0" x2="100%" y1={top} y2={top} className="stroke-border" />
         {ticks.map((year) => (
           <text
             key={year}
@@ -435,20 +493,80 @@ export function TimelineChart({
             {year}
           </text>
         ))}
+        {/* World event names, under the years */}
+        {placed.map(({ event, x1, lane, labelX }) =>
+          lane === undefined ? null : (
+            <g key={event.id} data-event-label={event.id}>
+              <line
+                x1={x1}
+                x2={x1}
+                y1={AXIS_H + lane * EVENT_LANE_H + 2}
+                y2={top}
+                className={
+                  event.kind === "hardship"
+                    ? "stroke-destructive/50"
+                    : "stroke-primary/50"
+                }
+                strokeWidth="1.5"
+              />
+              <text
+                x={labelX}
+                y={AXIS_H + lane * EVENT_LANE_H + EVENT_LANE_H / 2}
+                dominantBaseline="central"
+                fontSize="11"
+                className={
+                  event.kind === "hardship"
+                    ? "fill-destructive"
+                    : "fill-primary"
+                }
+              >
+                {event.name[locale]}
+                <title>
+                  {event.to !== undefined
+                    ? `${event.from}–${event.to}`
+                    : event.ongoing
+                      ? `${event.from}–`
+                      : event.from}
+                </title>
+              </text>
+            </g>
+          ),
+        )}
       </svg>
 
-      <ButtonGroup
-        orientation="vertical"
-        className="absolute right-4 bottom-4 rounded-lg bg-card shadow-sm"
-      >
-        {zoomButton(t.zoomIn, <PlusIcon />, () =>
-          setView((v) => zoomAt(v, 1.4, width / 2)),
-        )}
-        {zoomButton(t.zoomOut, <MinusIcon />, () =>
-          setView((v) => zoomAt(v, 1 / 1.4, width / 2)),
-        )}
-        {zoomButton(t.resetView, <RotateCcwIcon />, () => setView(initial))}
-      </ButtonGroup>
+      <div className="absolute right-4 bottom-4 flex flex-col gap-2">
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant={showEvents ? "secondary" : "outline"}
+                size="icon-lg"
+                aria-label={t.worldEvents}
+                aria-pressed={showEvents}
+                onClick={toggleEvents}
+                className="size-10 shadow-sm"
+              />
+            }
+          >
+            <GlobeIcon />
+          </TooltipTrigger>
+          <TooltipContent side="left">
+            {showEvents ? t.worldEventsHide : t.worldEventsShow}
+          </TooltipContent>
+        </Tooltip>
+        <ButtonGroup
+          orientation="vertical"
+          className="rounded-lg bg-card shadow-sm"
+        >
+          {zoomButton(t.zoomIn, <PlusIcon />, () =>
+            setView((v) => zoomAt(v, 1.4, width / 2)),
+          )}
+          {zoomButton(t.zoomOut, <MinusIcon />, () =>
+            setView((v) => zoomAt(v, 1 / 1.4, width / 2)),
+          )}
+          {zoomButton(t.resetView, <RotateCcwIcon />, () => setView(initial))}
+        </ButtonGroup>
+      </div>
     </div>
   );
 }

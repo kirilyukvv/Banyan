@@ -406,6 +406,8 @@ tokens plus five of its own, as `fill-*` and `stroke-*` utilities.
 | A partnership | a double line in `timeline-partner` |
 | A partnership that ended | the same double line, dashed |
 | Today | a dashed line in `primary` |
+| A world event: a war or other hardship | a `destructive` band at 10% for one that lasted, a dotted line for a moment; the name in `destructive` under the years |
+| A world event: a step forward | the same in `primary` |
 | Year grid and ruler | `border`, with years in `muted-foreground` |
 
 The chart's tokens are mixed from `primary`, `background` and
