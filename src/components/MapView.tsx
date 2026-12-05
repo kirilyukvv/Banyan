@@ -1,6 +1,6 @@
 "use client";
 
-import { geoContains, geoNaturalEarth1, geoPath } from "d3-geo";
+import { geoContains, geoMercator, geoPath } from "d3-geo";
 import type { Feature, Geometry } from "geojson";
 import { MapPinIcon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -103,21 +103,28 @@ export function MapView({
 
   const { w, h } = size;
   const drawn = useMemo(() => {
-    // A world map is only upright along its middle meridian, so that
-    // meridian is turned to run through the cities; otherwise places far
-    // east or west of Greenwich lean over.
+    // Mercator, the projection of the familiar web maps: north is up
+    // everywhere and countries keep their shape. The map is turned so the
+    // cities sit in the middle and never straddle its edge.
     const lngs = cities.map((c) => c.lng);
     const middle = lngs.length
       ? (Math.min(...lngs) + Math.max(...lngs)) / 2
       : 0;
-    const projection = geoNaturalEarth1()
+    const projection = geoMercator()
       .rotate([-middle, 0])
       .fitExtent(
         [
-          [12, 12],
-          [w - 12, h - 12],
+          [0, 0],
+          [w, h],
         ],
-        { type: "Sphere" },
+        // The inhabited band; Mercator stretches without end at the poles.
+        {
+          type: "MultiPoint",
+          coordinates: [
+            [middle - 179.9, -56],
+            [middle + 179.9, 78],
+          ],
+        },
       );
     const path = geoPath(projection);
     const points = cities.map((city) => {
