@@ -1,4 +1,5 @@
 import { createClient } from "./client";
+import type { ImportData } from "@/lib/import";
 import type {
   FuzzyDate,
   Gender,
@@ -219,4 +220,69 @@ export async function addPartnership(
 export async function removePartnership(id: string) {
   const { error } = await supabase().from("partnerships").delete().eq("id", id);
   fail(error);
+}
+
+function chunks<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size)
+    out.push(items.slice(i, i + size));
+  return out;
+}
+
+/**
+ * Adds everything read from a file to the tree. If a step fails, the people
+ * already added are removed again, so an import lands whole or not at all.
+ */
+export async function importTree(treeId: string, data: ImportData) {
+  const db = supabase();
+  // New ids are made here so that links can be saved without reading back.
+  const ids = new Map(data.people.map((p) => [p.ref, crypto.randomUUID()]));
+  const id = (ref: string) => ids.get(ref)!;
+  const added: string[] = [];
+  try {
+    for (const part of chunks(data.people, 500)) {
+      const rows = part.map((p) => ({
+        id: id(p.ref),
+        tree_id: treeId,
+        ...personColumns(p),
+      }));
+      const { error } = await db.from("people").insert(rows);
+      fail(error);
+      added.push(...rows.map((r) => r.id));
+    }
+    const links = data.parentLinks.map((l) => ({
+      tree_id: treeId,
+      child_id: id(l.child),
+      parent_id: id(l.parent),
+      kind: l.kind,
+    }));
+    for (const part of chunks(links, 500)) {
+      const { error } = await db.from("parent_links").insert(part);
+      fail(error);
+    }
+    const partnerships = data.partnerships.map((p) => {
+      const start = toColumns(p.start);
+      const end = toColumns(p.end);
+      return {
+        tree_id: treeId,
+        person_a: id(p.a),
+        person_b: id(p.b),
+        kind: p.kind,
+        start_date: start.date,
+        start_precision: start.precision,
+        end_date: end.date,
+        end_precision: end.precision,
+      };
+    });
+    for (const part of chunks(partnerships, 500)) {
+      const { error } = await db.from("partnerships").insert(part);
+      fail(error);
+    }
+  } catch (error) {
+    // Deleting a person also deletes their links.
+    for (const part of chunks(added, 100)) {
+      await db.from("people").delete().in("id", part);
+    }
+    throw error;
+  }
 }

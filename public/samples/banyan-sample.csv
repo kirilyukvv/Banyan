@@ -1,0 +1,9 @@
+id,given_name,patronymic,surname,maiden_name,gender,birth,birth_place,death,living,notes,father_id,mother_id,partner_ids
+1,Ivan,Petrovich,Orlov,,male,~1895,Tver Governorate,1943,,,,,2:1920
+2,Maria,Stepanovna,Orlova,Belova,female,1899,,1978,,,,,
+3,Nikolai,Ivanovich,Orlov,,male,14.03.1922,,1995,,,1,2,4:1948
+4,Elena,Mikhailovna,Orlova,Kuznetsova,female,1926,Saratov,2001,,"Taught mathematics for forty years.",,,
+5,Anna,Ivanovna,Sokolova,Orlova,female,1925,,2010,,,1,2,
+6,Sergei,Nikolaevich,Orlov,,male,1950,,,yes,,3,4,7:1975
+7,Irina,Pavlovna,Orlova,Pavlova,female,1953,,,yes,,,,
+8,Dmitri,Sergeevich,Orlov,,male,1977-06,,,yes,,6,7,

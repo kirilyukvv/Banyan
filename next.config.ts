@@ -8,6 +8,8 @@ const basePath = process.env.BASE_PATH ?? "";
 const nextConfig: NextConfig = {
   output: "export",
   basePath,
+  // Lets the app build links to files in public/, such as the import samples.
+  env: { NEXT_PUBLIC_BASE_PATH: basePath },
   // Pages serves /design-system/ from design-system/index.html.
   trailingSlash: true,
   turbopack: {

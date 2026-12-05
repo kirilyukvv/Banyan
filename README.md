@@ -10,8 +10,10 @@ delete people and the links between them (parents, partners, children and
 siblings). The data is saved in Supabase. The sign-in screen also opens a
 read-only sample family.
 
-Not built yet: inviting relatives, photos, change history, and import and
-export.
+People can also be imported from a GEDCOM, CSV or JSON file; `docs/IMPORT.md`
+describes the three formats.
+
+Not built yet: inviting relatives, photos, change history, and export.
 
 ## Run locally
 
@@ -55,6 +57,7 @@ Add a component with `npx shadcn@latest add <name>`.
 - `src/lib/supabase/data.ts`: reading and saving trees, people and links.
 - `src/components/App.tsx`: sign-in state, the tree menu and saving changes.
 - `src/components/PersonForm.tsx`: the form for adding and editing a person.
+- `src/lib/import.ts`: reading GEDCOM, CSV and JSON files; `npm test` checks it.
 - `src/components/TimelineChart.tsx`: the pan-and-zoom timeline chart.
 - `supabase/migrations/0001_init.sql`: database tables and access rules
   (viewer, editor and owner roles per tree).

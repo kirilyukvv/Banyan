@@ -6,11 +6,13 @@ import {
   CircleAlertIcon,
   LogOutIcon,
   PlusIcon,
+  UploadIcon,
   UserIcon,
 } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { ImportDialog } from "./ImportDialog";
 import { Preferences } from "./Preferences";
 import { SignIn } from "./SignIn";
 import { type TreeEditor, TreeWorkspace } from "./TreeWorkspace";
@@ -41,7 +43,8 @@ import {
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { useHydrated, useLocale, useT } from "@/lib/i18n";
+import { fill, useHydrated, useLocale, useT } from "@/lib/i18n";
+import type { ImportData } from "@/lib/import";
 import { sampleTree } from "@/lib/sample-data";
 import {
   addParentLink,
@@ -51,6 +54,7 @@ import {
   deletePerson,
   fetchTree,
   fetchTrees,
+  importTree,
   removeParentLink,
   removePartnership,
   supabase,
@@ -146,11 +150,14 @@ function TreeMenu({
   current,
   onPick,
   onCreate,
+  onImport,
 }: {
   trees: TreeSummary[];
   current: TreeSummary;
   onPick: (id: string) => void;
   onCreate: (name: string) => Promise<void>;
+  /** Left out when the person may not change the current tree. */
+  onImport?: () => void;
 }) {
   const t = useT();
   const [creating, setCreating] = useState(false);
@@ -180,6 +187,12 @@ function TreeMenu({
             ))}
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
+          {onImport && (
+            <DropdownMenuItem onClick={onImport}>
+              <UploadIcon />
+              {t.importData}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onClick={() => setCreating(true)}>
             <PlusIcon />
             {t.newTree}
@@ -216,6 +229,7 @@ function SignedIn({ session }: { session: Session }) {
   );
   const [failed, setFailed] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [importing, setImporting] = useState(false);
 
   const current = trees?.find((tree) => tree.id === pickedId) ?? trees?.[0];
   const currentId = current?.id;
@@ -337,6 +351,19 @@ function SignedIn({ session }: { session: Session }) {
     };
   }, [current, loaded, reload, t]);
 
+  const runImport = async (data: ImportData) => {
+    if (!current) return false;
+    try {
+      await importTree(current.id, data);
+      await reload();
+      toast.success(fill(t.importDone, { n: String(data.people.length) }));
+      return true;
+    } catch (error) {
+      toast.error(t.somethingWrong, { description: (error as Error).message });
+      return false;
+    }
+  };
+
   if (failed) {
     return (
       <Centered>
@@ -407,22 +434,39 @@ function SignedIn({ session }: { session: Session }) {
   }
 
   return (
-    <TreeWorkspace
-      // A different tree starts with nothing selected and no form open.
-      key={current.id}
-      tree={loaded.data}
-      editor={editor}
-      title={
-        <TreeMenu
-          trees={trees}
-          current={current}
-          onPick={pick}
-          onCreate={create}
-        />
-      }
-      actions={<AccountMenu email={email} />}
-      notice={current.role === "viewer" ? t.viewerNote : undefined}
-    />
+    <>
+      <TreeWorkspace
+        // A different tree starts with nothing selected and no form open.
+        key={current.id}
+        tree={loaded.data}
+        editor={editor}
+        title={
+          <TreeMenu
+            trees={trees}
+            current={current}
+            onPick={pick}
+            onCreate={create}
+            onImport={editor && (() => setImporting(true))}
+          />
+        }
+        actions={<AccountMenu email={email} />}
+        emptyActions={
+          editor && (
+            <Button variant="outline" onClick={() => setImporting(true)}>
+              <UploadIcon data-icon="inline-start" />
+              {t.importFromFile}
+            </Button>
+          )
+        }
+        notice={current.role === "viewer" ? t.viewerNote : undefined}
+      />
+      <ImportDialog
+        open={importing}
+        onOpenChange={setImporting}
+        treeName={current.name}
+        onImport={runImport}
+      />
+    </>
   );
 }
 

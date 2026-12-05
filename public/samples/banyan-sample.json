@@ -1,0 +1,19 @@
+{
+  "people": [
+    { "id": "ivan", "givenName": "Ivan", "patronymic": "Petrovich", "surname": "Orlov", "gender": "male", "birth": "~1895", "birthPlace": "Tver Governorate", "death": "1943" },
+    { "id": "maria", "givenName": "Maria", "patronymic": "Stepanovna", "surname": "Orlova", "maidenName": "Belova", "gender": "female", "birth": "1899", "death": "1978" },
+    { "id": "nikolai", "givenName": "Nikolai", "patronymic": "Ivanovich", "surname": "Orlov", "gender": "male", "birth": "1922-03-14", "death": "1995" },
+    { "id": "elena", "givenName": "Elena", "patronymic": "Mikhailovna", "surname": "Orlova", "maidenName": "Kuznetsova", "gender": "female", "birth": "1926", "birthPlace": "Saratov", "death": "2001", "notes": "Taught mathematics for forty years." },
+    { "id": "sergei", "givenName": "Sergei", "patronymic": "Nikolaevich", "surname": "Orlov", "gender": "male", "birth": "1950", "living": true }
+  ],
+  "parents": [
+    { "child": "nikolai", "parent": "ivan" },
+    { "child": "nikolai", "parent": "maria" },
+    { "child": "sergei", "parent": "nikolai" },
+    { "child": "sergei", "parent": "elena", "kind": "biological" }
+  ],
+  "partnerships": [
+    { "a": "ivan", "b": "maria", "kind": "married", "start": "1920" },
+    { "a": "nikolai", "b": "elena", "kind": "married", "start": "1948" }
+  ]
+}

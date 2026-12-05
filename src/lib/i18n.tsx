@@ -131,6 +131,40 @@ const en = {
   retry: "Try again",
   viewerNote: "You can view this tree but not change it.",
   unnamed: "Unnamed",
+  importData: "Import data",
+  importIntro:
+    "Add people from a file to “{tree}”. People already in the tree are kept, and the import does not look for duplicates.",
+  importChoose: "File",
+  importFormats: "Supported files",
+  importGedcom:
+    "The standard family tree file. Ancestry, MyHeritage, FamilySearch, Gramps and most other programs can export it.",
+  importCsv:
+    "A table with one person per row, made in Excel or Google Sheets. The first row names the columns.",
+  importJson:
+    "Banyan's own format: three lists of people, parents and partnerships.",
+  importColumns: "Columns",
+  importSample: "Download a sample",
+  importFound: "Found in the file",
+  importPeople: "People",
+  importParentLinks: "Parent links",
+  importPartnerships: "Partnerships",
+  importWarnBadDates: "Dates not understood and left empty: {n}",
+  importWarnUnknownRefs:
+    "Links to a person missing from the file, skipped: {n}",
+  importWarnDuplicateIds: "Rows repeating an earlier id, skipped: {n}",
+  importErrorEmpty: "The file is empty.",
+  importErrorUnreadable:
+    "The file could not be read. Check that it is a GEDCOM, CSV or JSON file.",
+  importErrorNoHeader:
+    "The first row has to name the columns, with at least given_name or surname.",
+  importErrorNoPeople: "There are no people in the file.",
+  importErrorTooMany:
+    "The file has more than {n} people, which is too many for one import.",
+  importFailed: "Could not read the file",
+  importRun: "Import {n} people",
+  importing: "Importing…",
+  importDone: "Imported {n} people",
+  importFromFile: "Import from a file",
 };
 
 const ru: typeof en = {
@@ -263,6 +297,39 @@ const ru: typeof en = {
   retry: "Повторить",
   viewerNote: "Вы можете смотреть это древо, но не менять его.",
   unnamed: "Без имени",
+  importData: "Импорт данных",
+  importIntro:
+    "Добавить людей из файла в «{tree}». Те, кто уже есть в древе, остаются; дубликаты при импорте не ищутся.",
+  importChoose: "Файл",
+  importFormats: "Поддерживаемые файлы",
+  importGedcom:
+    "Стандартный файл семейного древа. Его умеют выгружать Ancestry, MyHeritage, FamilySearch, Gramps и большинство других программ.",
+  importCsv:
+    "Таблица, где каждая строка — один человек; делается в Excel или Google Таблицах. Первая строка — названия столбцов.",
+  importJson: "Собственный формат Banyan: три списка — люди, родители и пары.",
+  importColumns: "Столбцы",
+  importSample: "Скачать пример",
+  importFound: "Найдено в файле",
+  importPeople: "Люди",
+  importParentLinks: "Связи с родителями",
+  importPartnerships: "Пары",
+  importWarnBadDates: "Даты не распознаны и оставлены пустыми: {n}",
+  importWarnUnknownRefs:
+    "Связи с человеком, которого нет в файле, пропущены: {n}",
+  importWarnDuplicateIds: "Строки с повторяющимся id пропущены: {n}",
+  importErrorEmpty: "Файл пуст.",
+  importErrorUnreadable:
+    "Не удалось прочитать файл. Проверьте, что это файл GEDCOM, CSV или JSON.",
+  importErrorNoHeader:
+    "В первой строке должны быть названия столбцов, как минимум given_name или surname.",
+  importErrorNoPeople: "В файле нет людей.",
+  importErrorTooMany:
+    "В файле больше {n} человек — это слишком много для одного импорта.",
+  importFailed: "Не удалось прочитать файл",
+  importRun: "Импортировать: {n}",
+  importing: "Импорт…",
+  importDone: "Импортировано людей: {n}",
+  importFromFile: "Импорт из файла",
 };
 
 export type Dict = typeof en;

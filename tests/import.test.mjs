@@ -1,0 +1,90 @@
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+const { parseImport, parseDateText, decodeText } = await import("../src/lib/import.ts");
+const Y = 2026;
+const read = (f) => decodeText(new Uint8Array(readFileSync(new URL("../public/samples/" + f, import.meta.url))));
+const by = (r, name) => r.data.people.find((p) => p.givenName === name);
+
+// dates
+assert.deepEqual(parseDateText("1922", Y), { year: 1922 });
+assert.deepEqual(parseDateText("1922-03", Y), { year: 1922, month: 3 });
+assert.deepEqual(parseDateText("14.03.1922", Y), { year: 1922, month: 3, day: 14 });
+assert.deepEqual(parseDateText("03.1922", Y), { year: 1922, month: 3 });
+assert.deepEqual(parseDateText("~1895", Y), { year: 1895, approx: true });
+assert.deepEqual(parseDateText("около 1895", Y), { year: 1895, approx: true });
+assert.equal(parseDateText("", Y), undefined);
+assert.equal(parseDateText("31.02.1922", Y), null);
+assert.equal(parseDateText("2090", Y), null);
+assert.equal(parseDateText("spring", Y), null);
+
+// CSV
+let r = parseImport("banyan-sample.csv", read("banyan-sample.csv"), Y);
+assert.ok(r.ok); assert.equal(r.format, "csv");
+assert.equal(r.data.people.length, 8);
+assert.equal(r.data.parentLinks.length, 8);
+assert.equal(r.data.partnerships.length, 3);
+assert.deepEqual(r.warnings, { badDates: 0, unknownRefs: 0, duplicateIds: 0 });
+assert.deepEqual(by(r, "Ivan").birth, { year: 1895, approx: true });
+assert.equal(by(r, "Ivan").living, false);
+assert.equal(by(r, "Sergei").living, true);
+assert.equal(by(r, "Elena").notes, "Taught mathematics for forty years.");
+assert.deepEqual(by(r, "Dmitri").birth, { year: 1977, month: 6 });
+assert.equal(by(r, "Dmitri").living, true);
+assert.deepEqual(r.data.partnerships[0].start, { year: 1920 });
+
+// CSV: semicolons, Russian headers, windows-1251, both partners listing each other, problems
+const ru = "ид;имя;фамилия;пол;дата рождения;отец;супруги\r\n1;Иван;Орлов;м;1895;;\"2:1920\"\r\n2;Мария;Орлова;ж;весна 1899;;1\r\n3;Николай;Орлов;м;1922;1;\r\n3;Дубль;Орлов;м;;99;\r\n";
+const cp1251 = (s) => { const out = []; for (const ch of s) { const c = ch.codePointAt(0); out.push(c < 128 ? c : c === 0x401 ? 0xa8 : c === 0x451 ? 0xb8 : c - 0x410 + 0xc0); } return new Uint8Array(out); };
+r = parseImport("семья.csv", decodeText(cp1251(ru)), Y);
+assert.ok(r.ok);
+assert.equal(r.data.people.length, 3);
+assert.equal(r.data.people[0].givenName, "Иван");
+assert.equal(r.data.people[1].gender, "female");
+assert.equal(r.data.partnerships.length, 1);
+assert.deepEqual(r.data.partnerships[0].start, { year: 1920 });
+assert.equal(r.data.parentLinks.length, 1);
+assert.deepEqual(r.warnings, { badDates: 1, unknownRefs: 1, duplicateIds: 1 });
+assert.equal(r.data.people[0].living, false); // born 1895, no death given
+
+// CSV errors
+assert.deepEqual(parseImport("x.csv", "a,b\n1,2\n", Y), { ok: false, error: "noHeader" });
+assert.deepEqual(parseImport("x.csv", "given_name,surname\n", Y), { ok: false, error: "noPeople" });
+assert.deepEqual(parseImport("x.csv", "  \n", Y), { ok: false, error: "empty" });
+
+// JSON
+r = parseImport("banyan-sample.json", read("banyan-sample.json"), Y);
+assert.ok(r.ok); assert.equal(r.format, "json");
+assert.equal(r.data.people.length, 5);
+assert.equal(r.data.parentLinks.length, 4);
+assert.equal(r.data.partnerships.length, 2);
+assert.deepEqual(by(r, "Nikolai").birth, { year: 1922, month: 3, day: 14 });
+assert.equal(by(r, "Maria").maidenName, "Belova");
+assert.deepEqual(parseImport("x.json", "{oops", Y), { ok: false, error: "unreadable" });
+
+// GEDCOM
+r = parseImport("banyan-sample.ged", read("banyan-sample.ged"), Y);
+assert.ok(r.ok); assert.equal(r.format, "gedcom");
+assert.equal(r.data.people.length, 5);
+assert.equal(r.data.parentLinks.length, 4);
+assert.equal(r.data.partnerships.length, 2);
+const maria = by(r, "Maria");
+assert.equal(maria.patronymic, "Stepanovna"); assert.equal(maria.surname, "Orlova"); assert.equal(maria.maidenName, "Belova");
+assert.deepEqual(by(r, "Ivan").birth, { year: 1895, approx: true });
+assert.deepEqual(by(r, "Nikolai").birth, { year: 1922, month: 3, day: 14 });
+assert.equal(by(r, "Elena").notes, "Taught mathematics for forty years.");
+assert.equal(by(r, "Elena").birthPlace, "Saratov");
+assert.equal(by(r, "Sergei").living, true);
+assert.equal(r.data.partnerships[0].kind, "married");
+// GEDCOM oddities: DEAT Y, ranges, adoption, notes with CONT/CONC, sniffing without extension
+const ged = `0 HEAD\n0 @A@ INDI\n1 NAME John /Smith/\n1 BIRT\n2 DATE BET 1990 AND 1995\n1 DEAT Y\n1 NOTE First line\n2 CONT second\n2 CONC  joined\n0 @B@ INDI\n1 NAME Kid /Smith/\n1 BIRT\n2 DATE 5 JUN 2015\n1 FAMC @F@\n2 PEDI adopted\n0 @C@ INDI\n1 NAME /Lone/\n1 BIRT\n2 DATE someday\n0 @F@ FAM\n1 HUSB @A@\n1 CHIL @B@\n1 CHIL @Z@\n0 TRLR\n`;
+r = parseImport("export.txt", ged, Y);
+assert.ok(r.ok); assert.equal(r.format, "gedcom");
+assert.equal(by(r, "John").living, false);
+assert.deepEqual(by(r, "John").birth, { year: 1990, approx: true });
+assert.equal(by(r, "John").notes, "First line\nsecond joined");
+assert.equal(r.data.parentLinks.length, 1);
+assert.equal(r.data.parentLinks[0].kind, "adoptive");
+assert.equal(r.data.partnerships.length, 0);
+assert.deepEqual(r.warnings, { badDates: 1, unknownRefs: 1, duplicateIds: 0 });
+assert.equal(r.data.people[2].surname, "Lone");
+console.log("all import tests passed");

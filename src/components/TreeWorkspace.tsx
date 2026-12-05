@@ -50,6 +50,7 @@ export function TreeWorkspace({
   editor,
   title,
   actions,
+  emptyActions,
   notice,
 }: {
   tree: TreeData;
@@ -59,6 +60,8 @@ export function TreeWorkspace({
   title?: React.ReactNode;
   /** Shown in the app bar after the add button, such as the account menu. */
   actions?: React.ReactNode;
+  /** Shown beside the add button while the tree has nobody in it. */
+  emptyActions?: React.ReactNode;
   /** A strip under the app bar. */
   notice?: React.ReactNode;
 }) {
@@ -142,7 +145,12 @@ export function TreeWorkspace({
                 {editor ? t.noPeopleIntro : t.noPeopleViewer}
               </EmptyDescription>
             </EmptyHeader>
-            {addButton && <EmptyContent>{addButton}</EmptyContent>}
+            {addButton && (
+              <EmptyContent className="flex-row flex-wrap justify-center">
+                {addButton}
+                {emptyActions}
+              </EmptyContent>
+            )}
           </Empty>
         ) : (
           <>

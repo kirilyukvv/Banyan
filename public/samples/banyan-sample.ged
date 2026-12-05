@@ -1,0 +1,62 @@
+0 HEAD
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+0 @I1@ INDI
+1 NAME Ivan Petrovich /Orlov/
+1 SEX M
+1 BIRT
+2 DATE ABT 1895
+2 PLAC Tver Governorate
+1 DEAT
+2 DATE 1943
+1 FAMS @F1@
+0 @I2@ INDI
+1 NAME Maria Stepanovna /Belova/
+2 _MARNM Orlova
+1 SEX F
+1 BIRT
+2 DATE 1899
+1 DEAT
+2 DATE 1978
+1 FAMS @F1@
+0 @I3@ INDI
+1 NAME Nikolai Ivanovich /Orlov/
+1 SEX M
+1 BIRT
+2 DATE 14 MAR 1922
+1 DEAT
+2 DATE 1995
+1 FAMC @F1@
+1 FAMS @F2@
+0 @I4@ INDI
+1 NAME Elena Mikhailovna /Kuznetsova/
+2 _MARNM Orlova
+1 SEX F
+1 BIRT
+2 DATE 1926
+2 PLAC Saratov
+1 DEAT
+2 DATE 2001
+1 NOTE Taught mathematics for forty years.
+1 FAMS @F2@
+0 @I5@ INDI
+1 NAME Sergei Nikolaevich /Orlov/
+1 SEX M
+1 BIRT
+2 DATE 1950
+1 FAMC @F2@
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 CHIL @I3@
+1 MARR
+2 DATE 1920
+0 @F2@ FAM
+1 HUSB @I3@
+1 WIFE @I4@
+1 CHIL @I5@
+1 MARR
+2 DATE 1948
+0 TRLR
