@@ -479,6 +479,12 @@ export function shortName(p: Person): string {
   return `${p.givenName} ${p.surname}`.trim();
 }
 
+/** The maiden name, when it differs from the current surname. */
+export function maidenOf(p: Person): string {
+  const maiden = p.maidenName?.trim() ?? "";
+  return maiden && maiden !== p.surname.trim() ? maiden : "";
+}
+
 /** The short name, or a stand-in for a person saved without one. */
 export function displayName(p: Person, t: Dict): string {
   return shortName(p) || t.unnamed;

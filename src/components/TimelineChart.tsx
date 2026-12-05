@@ -10,7 +10,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { lifespan, shortName, useT } from "@/lib/i18n";
+import { lifespan, maidenOf, shortName, useT } from "@/lib/i18n";
 import type { Layout, Relations } from "@/lib/layout";
 import type { Partnership } from "@/lib/types";
 
@@ -253,7 +253,7 @@ export function TimelineChart({
                 data-person={r.person.id}
                 tabIndex={0}
                 role="button"
-                aria-label={`${shortName(r.person)}, ${lifespan(r.person)}`}
+                aria-label={`${[shortName(r.person), maidenOf(r.person) && `(${maidenOf(r.person)})`].filter(Boolean).join(" ")}, ${lifespan(r.person)}`}
                 aria-pressed={selected}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
@@ -364,6 +364,7 @@ export function TimelineChart({
             const labelX = Math.max(x0 + 10, Math.min(10, x0 + w - 60));
             // The selected bar's fill is too strong for the muted years.
             const selected = selectedId === r.person.id;
+            const maiden = maidenOf(r.person);
             return (
               <text
                 key={r.person.id}
@@ -376,6 +377,7 @@ export function TimelineChart({
                 strokeWidth="3"
               >
                 <tspan fontWeight="600">{shortName(r.person)}</tspan>
+                {maiden && <tspan dx="4">({maiden})</tspan>}
                 <tspan
                   dx="8"
                   fontSize="11"
