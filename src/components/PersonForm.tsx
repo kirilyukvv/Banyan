@@ -43,6 +43,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { type Dict, displayName, fill, lifespan, useT } from "@/lib/i18n";
+import { suggestRelative } from "@/lib/names";
 import type { PersonDraft } from "@/lib/supabase/data";
 import type { FuzzyDate, Gender, Person, Place } from "@/lib/types";
 
@@ -203,12 +204,16 @@ function FormBody({
 
   const [who, setWho] = useState(NEW);
   const [givenName, setGivenName] = useState(editing?.givenName ?? "");
-  const [patronymic, setPatronymic] = useState(editing?.patronymic ?? "");
-  const [surname, setSurname] = useState(editing?.surname ?? "");
+  const [patronymicText, setPatronymicText] = useState(
+    editing?.patronymic ?? "",
+  );
+  const [surnameText, setSurnameText] = useState(editing?.surname ?? "");
   const [maidenName, setMaidenName] = useState(editing?.maidenName ?? "");
-  const [gender, setGender] = useState<Gender>(editing?.gender ?? "unknown");
+  const [genderChoice, setGenderChoice] = useState<Gender>(
+    editing?.gender ?? "unknown",
+  );
   const [birthPlace, setBirthPlace] = useState(editing?.birthPlace ?? "");
-  const [residence, setResidence] = useState<Place | undefined>(
+  const [residenceChoice, setResidenceChoice] = useState<Place | undefined>(
     editing?.residence,
   );
   const [birth, setBirth] = useState(dateText(editing?.birth));
@@ -235,6 +240,44 @@ function FormBody({
 
   const existing = who !== NEW;
   const byId = new Map(people.map((p) => [p.id, p]));
+
+  // A new relative starts with what the link implies: the family name, a
+  // patronymic from the father, a partner's city. Each guess follows the
+  // gender and the other parent until that field is edited by hand.
+  const [edited, setEdited] = useState<Record<string, boolean>>(
+    relative
+      ? {}
+      : { gender: true, surname: true, patronymic: true, residence: true },
+  );
+  const mark = (key: string) => setEdited((e) => ({ ...e, [key]: true }));
+  const guess = (chosen: Gender) =>
+    relative
+      ? suggestRelative(
+          relative.relation,
+          relative.of,
+          chosen,
+          relative.relation === "child" ? byId.get(otherParent) : undefined,
+        )
+      : {};
+  const gender = edited.gender
+    ? genderChoice
+    : (guess("unknown").gender ?? genderChoice);
+  const guessed = guess(gender);
+  const surname = edited.surname ? surnameText : (guessed.surname ?? "");
+  const patronymic = edited.patronymic
+    ? patronymicText
+    : (guessed.patronymic ?? "");
+  const residence = edited.residence ? residenceChoice : guessed.residence;
+  const setSurname = (v: string) => (mark("surname"), setSurnameText(v));
+  const setPatronymic = (v: string) => (
+    mark("patronymic"),
+    setPatronymicText(v)
+  );
+  const setGender = (v: Gender) => (mark("gender"), setGenderChoice(v));
+  const setResidence = (v: Place | undefined) => (
+    mark("residence"),
+    setResidenceChoice(v)
+  );
   const option = (p: Person) => ({
     value: p.id,
     label: `${displayName(p, t)} · ${lifespan(p, t)}`,
