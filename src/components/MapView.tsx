@@ -103,13 +103,22 @@ export function MapView({
 
   const { w, h } = size;
   const drawn = useMemo(() => {
-    const projection = geoNaturalEarth1().fitExtent(
-      [
-        [12, 12],
-        [w - 12, h - 12],
-      ],
-      { type: "Sphere" },
-    );
+    // A world map is only upright along its middle meridian, so that
+    // meridian is turned to run through the cities; otherwise places far
+    // east or west of Greenwich lean over.
+    const lngs = cities.map((c) => c.lng);
+    const middle = lngs.length
+      ? (Math.min(...lngs) + Math.max(...lngs)) / 2
+      : 0;
+    const projection = geoNaturalEarth1()
+      .rotate([-middle, 0])
+      .fitExtent(
+        [
+          [12, 12],
+          [w - 12, h - 12],
+        ],
+        { type: "Sphere" },
+      );
     const path = geoPath(projection);
     const points = cities.map((city) => {
       const [x, y] = projection([city.lng, city.lat]) ?? [0, 0];
