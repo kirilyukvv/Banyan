@@ -27,6 +27,14 @@ import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { Calendar } from "@/components/ui/calendar";
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
   Card,
   CardAction,
   CardContent,
@@ -594,6 +602,31 @@ export function ComponentGallery() {
               </PopoverHeader>
             </PopoverContent>
           </Popover>
+        </Demo>
+        <Demo title="Table">
+          <div className="w-full rounded-lg border bg-card">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Born</TableHead>
+                  <TableHead>City</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <TableRow data-state="selected">
+                  <TableCell className="font-medium">Maria Orlova</TableCell>
+                  <TableCell>16.04.1962</TableCell>
+                  <TableCell>Almaty</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell className="font-medium">Ivan Orlov</TableCell>
+                  <TableCell>1895</TableCell>
+                  <TableCell>—</TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </div>
         </Demo>
         <Demo title="Calendar">
           <Calendar

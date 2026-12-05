@@ -9,6 +9,7 @@ import {
   SearchXIcon,
 } from "lucide-react";
 import { useState } from "react";
+import { useFamilyColors } from "./FamilyColors";
 import { PersonItem } from "./PersonItem";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,7 +26,24 @@ import {
 } from "@/components/ui/input-group";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ISSUE_LEVELS, type Issue, type IssueLevel } from "@/lib/checks";
-import { displayName, fill, fullName, useLocale, useT } from "@/lib/i18n";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  displayName,
+  fill,
+  formatDate,
+  fullName,
+  maidenOf,
+  useLocale,
+  useT,
+} from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import type { Person } from "@/lib/types";
 
 const LEVEL_ICON = {
@@ -53,6 +71,7 @@ export function PeopleList({
 }) {
   const t = useT();
   const locale = useLocale();
+  const familyOf = useFamilyColors();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const levelName = {
@@ -82,8 +101,42 @@ export function PeopleList({
         a.givenName.localeCompare(b.givenName, locale),
     );
 
+  /** What to fix for one person, with the button that opens them. */
+  const fixes = (p: Person) => {
+    const found = issuesOf(p.id);
+    if (found.length === 0) return null;
+    return (
+      <div className="flex items-start gap-2">
+        <ul className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+          {found.map((issue, i) => (
+            <li
+              key={i}
+              data-issue={issue.code}
+              className="flex items-start gap-2 [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0"
+            >
+              {LEVEL_ICON[issue.level]}
+              <span className="sr-only">{levelName[issue.level]}:</span>
+              <span>{fill(t[`issue_${issue.code}`], issue.values ?? {})}</span>
+            </li>
+          ))}
+        </ul>
+        {onEdit && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onEdit(p.id)}
+            aria-label={fill(t.fixPersonNamed, { name: displayName(p, t) })}
+          >
+            <PencilIcon data-icon="inline-start" />
+            {t.fixPerson}
+          </Button>
+        )}
+      </div>
+    );
+  };
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 @container">
       <InputGroup className="h-9 max-w-xl shrink-0 bg-card">
         <InputGroupAddon>
           <SearchIcon />
@@ -125,55 +178,94 @@ export function PeopleList({
           </EmptyHeader>
         </Empty>
       ) : (
-        <ul className="flex max-w-xl flex-col gap-1.5">
-          {shown.map((p) => {
-            const found = issuesOf(p.id);
-            return (
-              <li key={p.id} data-person={p.id}>
+        <>
+          {/* A narrow screen gets a list, a wide one a table. */}
+          <ul className="flex flex-col gap-1.5 @3xl:hidden">
+            {shown.map((p) => (
+              <li key={p.id}>
                 <PersonItem
                   person={p}
                   detailed
                   current={selectedId === p.id}
                   onSelect={onSelect}
                 />
-                {found.length > 0 && (
-                  <div className="flex items-start gap-2 py-1.5 pr-1 pl-3">
-                    <ul className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-                      {found.map((issue, i) => (
-                        <li
-                          key={i}
-                          data-issue={issue.code}
-                          className="flex items-start gap-2 [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0"
-                        >
-                          {LEVEL_ICON[issue.level]}
-                          <span className="sr-only">
-                            {levelName[issue.level]}:
-                          </span>
-                          <span>
-                            {fill(t[`issue_${issue.code}`], issue.values ?? {})}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                    {onEdit && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => onEdit(p.id)}
-                        aria-label={fill(t.fixPersonNamed, {
-                          name: displayName(p, t),
-                        })}
-                      >
-                        <PencilIcon data-icon="inline-start" />
-                        {t.fixPerson}
-                      </Button>
-                    )}
-                  </div>
+                {issuesOf(p.id).length > 0 && (
+                  <div className="py-1.5 pr-1 pl-3">{fixes(p)}</div>
                 )}
               </li>
-            );
-          })}
-        </ul>
+            ))}
+          </ul>
+          <div className="hidden rounded-lg border bg-card @3xl:block">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>{t.columnName}</TableHead>
+                  <TableHead>{t.born}</TableHead>
+                  <TableHead>{t.died}</TableHead>
+                  <TableHead>{t.columnCity}</TableHead>
+                  <TableHead className="w-2/5">{t.columnFix}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {shown.map((p) => {
+                  const family = familyOf(p);
+                  return (
+                    <TableRow
+                      key={p.id}
+                      data-person={p.id}
+                      data-state={selectedId === p.id ? "selected" : undefined}
+                      onClick={() => onSelect(p.id)}
+                      className="cursor-pointer align-top"
+                    >
+                      <TableCell className="whitespace-normal">
+                        <span className="flex items-baseline gap-2">
+                          <span
+                            data-family={family}
+                            aria-hidden="true"
+                            className={cn(
+                              "size-2.5 shrink-0 rounded-full",
+                              family !== undefined && "bg-family",
+                            )}
+                          />
+                          <span>
+                            <button
+                              type="button"
+                              aria-current={selectedId === p.id || undefined}
+                              className="cursor-pointer rounded-sm text-left font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                            >
+                              {fullName(p) || t.unnamed}
+                            </button>
+                            {maidenOf(p) && (
+                              <span className="text-muted-foreground">
+                                {" "}
+                                ({t.nee} {maidenOf(p)})
+                              </span>
+                            )}
+                          </span>
+                        </span>
+                      </TableCell>
+                      <TableCell className="tabular-nums">
+                        {p.birth ? formatDate(p.birth, t) : "—"}
+                      </TableCell>
+                      <TableCell className="tabular-nums">
+                        {p.death ? formatDate(p.death, t) : "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-normal">
+                        {p.residence?.name ?? "—"}
+                      </TableCell>
+                      <TableCell
+                        className="whitespace-normal"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {fixes(p)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        </>
       )}
     </div>
   );
