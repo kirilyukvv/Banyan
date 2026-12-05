@@ -1,0 +1,386 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { lifespan, shortName, useT } from "@/lib/i18n";
+import type { Layout, Relations } from "@/lib/layout";
+import type { Partnership } from "@/lib/types";
+
+const PX_PER_YEAR = 6;
+const ROW_H = 40;
+const BAR_H = 26;
+const AXIS_H = 34;
+const PAD = 24;
+const MIN_K = 0.25;
+const MAX_K = 12;
+const TICK_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200];
+
+type View = { k: number; tx: number; ty: number };
+
+const clampK = (k: number) => Math.min(MAX_K, Math.max(MIN_K, k));
+
+/** Zoom horizontally by `factor`, keeping the year under `px` fixed. */
+function zoomAt(v: View, factor: number, px: number): View {
+  const k = clampK(v.k * factor);
+  return { ...v, k, tx: px - (px - v.tx) * (k / v.k) };
+}
+
+export function TimelineChart({
+  layout,
+  relations,
+  partnerships,
+  selectedId,
+  onSelect,
+}: {
+  layout: Layout;
+  relations: Relations;
+  partnerships: Partnership[];
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+}) {
+  const t = useT();
+  const svgRef = useRef<SVGSVGElement>(null);
+  const initial: View = {
+    k: 1,
+    tx: PAD - layout.minYear * PX_PER_YEAR,
+    ty: 0,
+  };
+  const [view, setView] = useState<View>(initial);
+  const [width, setWidth] = useState(1200);
+
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef({ moved: 0, target: null as string | null, pinch: 0 });
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setWidth(entry.contentRect.width),
+    );
+    observer.observe(svg);
+    // Registered by hand because React's wheel listener is passive and cannot
+    // stop the page from scrolling.
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const px = e.clientX - svg.getBoundingClientRect().left;
+      if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+        const dx = e.shiftKey ? e.deltaY : e.deltaX;
+        setView((v) => ({ ...v, tx: v.tx - dx }));
+      } else {
+        setView((v) => zoomAt(v, Math.exp(-e.deltaY * 0.0015), px));
+      }
+    };
+    svg.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      observer.disconnect();
+      svg.removeEventListener("wheel", onWheel);
+    };
+  }, []);
+
+  const x = (year: number) => year * PX_PER_YEAR * view.k + view.tx;
+  const rowTop = (row: number) => AXIS_H + 12 + row * ROW_H + view.ty;
+  const rowMid = (row: number) => rowTop(row) + BAR_H / 2;
+
+  const pinchDistance = () => {
+    const [a, b] = [...pointers.current.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+
+  const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size === 1) {
+      const el = (e.target as Element).closest("[data-person]");
+      gesture.current = {
+        moved: 0,
+        target: el?.getAttribute("data-person") ?? null,
+        pinch: 0,
+      };
+    } else if (pointers.current.size === 2) {
+      gesture.current.pinch = pinchDistance();
+      gesture.current.moved = Infinity;
+    }
+  };
+
+  const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const prev = pointers.current.get(e.pointerId);
+    if (!prev) return;
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size === 1) {
+      gesture.current.moved += Math.abs(dx) + Math.abs(dy);
+      setView((v) => ({ ...v, tx: v.tx + dx, ty: v.ty + dy }));
+    } else if (pointers.current.size === 2) {
+      const distance = pinchDistance();
+      const factor = distance / (gesture.current.pinch || distance);
+      gesture.current.pinch = distance;
+      const [a, b] = [...pointers.current.values()];
+      const left = e.currentTarget.getBoundingClientRect().left;
+      setView((v) => zoomAt(v, factor, (a.x + b.x) / 2 - left));
+    }
+  };
+
+  const onPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    const wasOnly = pointers.current.size === 1;
+    pointers.current.delete(e.pointerId);
+    if (wasOnly && e.type === "pointerup" && gesture.current.moved < 6) {
+      onSelect(gesture.current.target);
+    }
+  };
+
+  const step =
+    TICK_STEPS.find((s) => s * PX_PER_YEAR * view.k >= 64) ??
+    TICK_STEPS[TICK_STEPS.length - 1];
+  const firstTick = Math.ceil(-view.tx / (PX_PER_YEAR * view.k) / step) * step;
+  const lastYear = (width - view.tx) / (PX_PER_YEAR * view.k);
+  const ticks: number[] = [];
+  for (let y = firstTick; y <= lastYear && ticks.length < 200; y += step) {
+    ticks.push(y);
+  }
+
+  const zoomButton = (label: string, text: string, onClick: () => void) => (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className="flex h-10 w-10 items-center justify-center border-line bg-panel text-lg text-fg hover:bg-line/60 [&:not(:first-child)]:border-t"
+    >
+      {text}
+    </button>
+  );
+
+  return (
+    <div className="relative min-h-0 min-w-0 flex-1">
+      <svg
+        ref={svgRef}
+        role="group"
+        aria-label={t.chartLabel}
+        className="block h-full w-full cursor-grab touch-none select-none active:cursor-grabbing"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+      >
+        <defs>
+          <clipPath id="banyan-body">
+            <rect x="0" y={AXIS_H} width="100%" height="100%" />
+          </clipPath>
+        </defs>
+
+        {/* Year grid */}
+        {ticks.map((year) => (
+          <line
+            key={year}
+            x1={x(year)}
+            x2={x(year)}
+            y1={AXIS_H}
+            y2="100%"
+            stroke="var(--line)"
+            strokeWidth="1"
+          />
+        ))}
+
+        <g clipPath="url(#banyan-body)">
+          {/* Today */}
+          <line
+            x1={x(layout.maxYear)}
+            x2={x(layout.maxYear)}
+            y1={AXIS_H}
+            y2="100%"
+            stroke="var(--accent)"
+            strokeWidth="1.5"
+            strokeDasharray="4 4"
+          />
+
+          {/* Parent to child connectors, drawn under the bars */}
+          {layout.rows.map((child) => {
+            const parents = (relations.parents.get(child.person.id) ?? [])
+              .map((id) => layout.byId.get(id))
+              .filter((r) => r !== undefined);
+            if (parents.length === 0) return null;
+            const cx = x(child.start);
+            const rows = [...parents.map((p) => p.row), child.row];
+            const active =
+              selectedId === child.person.id ||
+              parents.some((p) => p.person.id === selectedId);
+            return (
+              <g key={child.person.id}>
+                <line
+                  x1={cx}
+                  x2={cx}
+                  y1={rowMid(Math.min(...rows))}
+                  y2={rowMid(Math.max(...rows))}
+                  stroke={active ? "var(--accent)" : "var(--link)"}
+                  strokeWidth={active ? 2.5 : 1.5}
+                />
+              </g>
+            );
+          })}
+
+          {/* Bars */}
+          {layout.rows.map((r) => {
+            const x0 = x(r.start);
+            const w = Math.max(x(r.end) - x0, 6);
+            const y = rowTop(r.row);
+            const selected = selectedId === r.person.id;
+            const estimated = r.startEstimated || r.endEstimated;
+            return (
+              <g
+                key={r.person.id}
+                data-person={r.person.id}
+                tabIndex={0}
+                role="button"
+                aria-label={`${shortName(r.person)}, ${lifespan(r.person, t)}`}
+                aria-pressed={selected}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onSelect(r.person.id);
+                  }
+                }}
+                className="cursor-pointer outline-none [&:focus-visible>rect]:stroke-[var(--fg)]"
+              >
+                <rect
+                  x={x0}
+                  y={y}
+                  width={w}
+                  height={BAR_H}
+                  rx="6"
+                  fill={selected ? "var(--bar-selected)" : "var(--bar)"}
+                  stroke={selected ? "var(--accent)" : "var(--bar-edge)"}
+                  strokeWidth={selected ? 2 : 1}
+                  strokeDasharray={estimated ? "5 4" : undefined}
+                />
+              </g>
+            );
+          })}
+
+          {/* Dots where a child's line meets each parent and the child */}
+          {layout.rows.flatMap((child) =>
+            (relations.parents.get(child.person.id) ?? []).flatMap((id) => {
+              const parent = layout.byId.get(id);
+              if (!parent) return [];
+              return (
+                <circle
+                  key={`${id}-${child.person.id}`}
+                  cx={x(child.start)}
+                  cy={rowMid(parent.row)}
+                  r="3.5"
+                  fill="var(--link)"
+                  stroke="var(--bg)"
+                  strokeWidth="1"
+                  pointerEvents="none"
+                />
+              );
+            }),
+          )}
+
+          {/* Partnerships: a double line between the two bars at the start year */}
+          {partnerships.map((p) => {
+            const a = layout.byId.get(p.a);
+            const b = layout.byId.get(p.b);
+            if (!a || !b) return null;
+            const year = p.start?.year ?? Math.max(a.start, b.start) + 20;
+            const px = x(year);
+            const [top, bottom] = a.row < b.row ? [a, b] : [b, a];
+            const y1 = rowTop(top.row) + BAR_H;
+            const y2 = rowTop(bottom.row);
+            return (
+              <g key={p.id} pointerEvents="none">
+                <line
+                  x1={px - 2}
+                  x2={px - 2}
+                  y1={y1}
+                  y2={y2}
+                  stroke="var(--partner)"
+                  strokeWidth="1.5"
+                />
+                <line
+                  x1={px + 2}
+                  x2={px + 2}
+                  y1={y1}
+                  y2={y2}
+                  stroke="var(--partner)"
+                  strokeWidth="1.5"
+                />
+                <circle
+                  cx={px}
+                  cy={y1}
+                  r="4"
+                  fill="var(--bg)"
+                  stroke="var(--partner)"
+                  strokeWidth="1.5"
+                />
+                <circle
+                  cx={px}
+                  cy={y2}
+                  r="4"
+                  fill="var(--bg)"
+                  stroke="var(--partner)"
+                  strokeWidth="1.5"
+                />
+              </g>
+            );
+          })}
+
+          {/* Names, drawn last so connectors never cover them */}
+          {layout.rows.map((r) => {
+            const x0 = x(r.start);
+            const w = Math.max(x(r.end) - x0, 6);
+            const y = rowTop(r.row);
+            // Keep the name on screen while its bar is partly scrolled off.
+            const labelX = Math.max(x0 + 10, Math.min(10, x0 + w - 60));
+            return (
+              <text
+                key={r.person.id}
+                data-person={r.person.id}
+                className="cursor-pointer"
+                x={labelX}
+                y={y + BAR_H / 2}
+                dominantBaseline="central"
+                fontSize="13"
+                fill="var(--fg)"
+                style={{ paintOrder: "stroke" }}
+                stroke="var(--bg)"
+                strokeWidth="3"
+                strokeOpacity="0.7"
+              >
+                <tspan fontWeight="600">{shortName(r.person)}</tspan>
+                <tspan dx="8" fontSize="11" fill="var(--muted)">
+                  {lifespan(r.person, t)}
+                </tspan>
+              </text>
+            );
+          })}
+        </g>
+
+        {/* Year ruler, fixed to the top */}
+        <rect x="0" y="0" width="100%" height={AXIS_H} fill="var(--panel)" />
+        <line x1="0" x2="100%" y1={AXIS_H} y2={AXIS_H} stroke="var(--line)" />
+        {ticks.map((year) => (
+          <text
+            key={year}
+            x={x(year) + 5}
+            y={AXIS_H / 2}
+            dominantBaseline="central"
+            fontSize="12"
+            fill="var(--muted)"
+          >
+            {year}
+          </text>
+        ))}
+      </svg>
+
+      <div className="absolute bottom-4 right-4 flex flex-col overflow-hidden rounded-lg border border-line shadow-sm">
+        {zoomButton(t.zoomIn, "+", () =>
+          setView((v) => zoomAt(v, 1.4, width / 2)),
+        )}
+        {zoomButton(t.zoomOut, "−", () =>
+          setView((v) => zoomAt(v, 1 / 1.4, width / 2)),
+        )}
+        {zoomButton(t.resetView, "⟲", () => setView(initial))}
+      </div>
+    </div>
+  );
+}
