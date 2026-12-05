@@ -417,6 +417,18 @@ On a bar, the name is `foreground` and the years are `muted-foreground`. On
 the selected bar the years are `foreground` too, because its fill is too
 strong for the muted color.
 
+## Data checks
+
+The People tab lists what `src/lib/checks.ts` finds under each person, in
+three levels. Each has its own icon and color, and its name is read out to
+screen readers, so color is never the only sign.
+
+| Level | Icon | Color |
+| --- | --- | --- |
+| A mistake, such as a death before the birth | `CircleAlertIcon` | `destructive` |
+| Something not filled in | `CircleDashedIcon` | `muted-foreground` |
+| A suggestion | `LightbulbIcon` | `primary` |
+
 ## Accessibility
 
 - Text meets 4.5:1 against its surface in both themes, for every pair in the

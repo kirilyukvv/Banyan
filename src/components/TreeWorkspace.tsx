@@ -25,6 +25,7 @@ import {
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useMediaQuery, useT } from "@/lib/i18n";
 import { assignFamilyColors } from "@/lib/families";
+import { findIssues } from "@/lib/checks";
 import { buildRelations, layoutTimeline } from "@/lib/layout";
 import type { PersonDraft } from "@/lib/supabase/data";
 import type { FuzzyDate, Person, TreeData } from "@/lib/types";
@@ -103,6 +104,10 @@ function Workspace({
   const [form, setForm] = useState<FormTarget | null>(null);
 
   const relations = useMemo(() => buildRelations(tree), [tree]);
+  const issues = useMemo(
+    () => findIssues(tree, relations, new Date().getFullYear()),
+    [tree, relations],
+  );
   const layout = useMemo(
     () => layoutTimeline(tree, new Date().getFullYear()),
     [tree],
@@ -201,8 +206,18 @@ function Workspace({
             <TabsContent value="people" className="flex min-h-0 min-w-0">
               <PeopleList
                 people={tree.people}
+                issues={issues}
                 selectedId={selectedId}
                 onSelect={setSelectedId}
+                onEdit={
+                  editor &&
+                  ((id) => {
+                    const person = tree.people.find((p) => p.id === id);
+                    if (!person) return;
+                    setSelectedId(id);
+                    setForm({ kind: "edit", person });
+                  })
+                }
               />
             </TabsContent>
             <TabsContent value="map" className="flex min-h-0 min-w-0">

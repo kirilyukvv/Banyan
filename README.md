@@ -65,6 +65,7 @@ Add a component with `npx shadcn@latest add <name>`.
 ## Layout
 
 - `src/lib/types.ts`: people, parent links and partnerships.
+- `src/lib/checks.ts`: the mistakes, gaps and suggestions listed on the People tab.
 - `src/lib/layout.ts`: turns a tree into timeline rows and estimates missing
   birth years from relatives.
 - `src/lib/i18n.tsx`: English and Russian text and the language switcher.

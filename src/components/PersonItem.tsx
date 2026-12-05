@@ -44,7 +44,7 @@ export function PersonItem({
       )}
       <ItemContent>
         <ItemTitle className="block w-auto">
-          {detailed ? fullName(person) : shortName(person)}
+          {(detailed ? fullName(person) : shortName(person)) || t.unnamed}
           {detailed && person.maidenName && (
             <span className="font-normal text-muted-foreground">
               {" "}
