@@ -26,6 +26,8 @@ const MAX_K = 12;
 const EVENT_LANES = 3;
 const EVENT_LANE_H = 16;
 const EVENTS_KEY = "banyan.events";
+/** How much of a living person's bar fades out before today. */
+const FADE_W = 36;
 const TICK_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200];
 
 type View = { k: number; tx: number; ty: number };
@@ -214,6 +216,32 @@ export function TimelineChart({
         onPointerCancel={onPointerUp}
       >
         <defs>
+          {/* Fades the right end of a living person's bar: it has no end yet. */}
+          <linearGradient
+            id="banyan-fade-ramp"
+            gradientUnits="userSpaceOnUse"
+            x1={x(layout.maxYear) - FADE_W}
+            x2={x(layout.maxYear)}
+          >
+            <stop offset="0" stopColor="white" />
+            <stop offset="1" stopColor="black" />
+          </linearGradient>
+          <mask
+            id="banyan-fade"
+            maskUnits="userSpaceOnUse"
+            x="-100000"
+            y="-100000"
+            width="200000"
+            height="200000"
+          >
+            <rect
+              x="-100000"
+              y="-100000"
+              width="200000"
+              height="200000"
+              fill="url(#banyan-fade-ramp)"
+            />
+          </mask>
           <clipPath id="banyan-body">
             <rect x="0" y={top} width="100%" height="100%" />
           </clipPath>
@@ -334,6 +362,11 @@ export function TimelineChart({
                   height={BAR_H}
                   rx="6"
                   data-family={family}
+                  mask={
+                    r.person.living && w > FADE_W * 1.5
+                      ? "url(#banyan-fade)"
+                      : undefined
+                  }
                   className={
                     family === undefined
                       ? selected
