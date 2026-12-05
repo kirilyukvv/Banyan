@@ -654,8 +654,6 @@ function FormBody({
                 onChange={setBirth}
                 error={errors.birth}
               />
-              {text("place", t.birthPlace, birthPlace, setBirthPlace)}
-              <CityField value={residence} onChange={setResidence} />
               <Field orientation="horizontal">
                 <Switch
                   id={`${id}-living`}
@@ -672,6 +670,8 @@ function FormBody({
                   error={errors.death}
                 />
               )}
+              {text("place", t.birthPlace, birthPlace, setBirthPlace)}
+              <CityField value={residence} onChange={setResidence} />
               <Field>
                 <FieldLabel htmlFor={`${id}-notes`}>{t.notes}</FieldLabel>
                 <Textarea
