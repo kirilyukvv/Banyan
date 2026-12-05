@@ -10,7 +10,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { lifespan, maidenOf, shortName, useT } from "@/lib/i18n";
+import { lifespan, maidenOf, fullName, useT } from "@/lib/i18n";
 import type { Layout, Relations } from "@/lib/layout";
 import type { Partnership } from "@/lib/types";
 
@@ -253,7 +253,7 @@ export function TimelineChart({
                 data-person={r.person.id}
                 tabIndex={0}
                 role="button"
-                aria-label={`${[shortName(r.person), maidenOf(r.person) && `(${maidenOf(r.person)})`].filter(Boolean).join(" ")}, ${lifespan(r.person)}`}
+                aria-label={`${[fullName(r.person), maidenOf(r.person) && `(${maidenOf(r.person)})`].filter(Boolean).join(" ")}, ${lifespan(r.person)}`}
                 aria-pressed={selected}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
@@ -400,7 +400,7 @@ export function TimelineChart({
                 fontSize="13"
                 strokeWidth="3"
               >
-                <tspan fontWeight="600">{shortName(r.person)}</tspan>
+                <tspan fontWeight="600">{fullName(r.person)}</tspan>
                 {maiden && <tspan dx="4">({maiden})</tspan>}
                 <tspan
                   dx="8"
