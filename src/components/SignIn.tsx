@@ -54,7 +54,10 @@ export function SignIn({ onViewSample }: { onViewSample: () => void }) {
       const { data, error } = await auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: window.location.origin },
+        // Back to this page, including the path the site is served under.
+        options: {
+          emailRedirectTo: window.location.origin + window.location.pathname,
+        },
       });
       if (error) setError(error.message);
       // No session yet means the address has to be confirmed first.

@@ -23,6 +23,16 @@ npm run dev
 
 Then open http://localhost:3000.
 
+## Deploying
+
+The site is static files on GitHub Pages at
+https://kirilyukvv.github.io/Banyan/. A push to `main` runs
+`.github/workflows/pages.yml`, which builds the site and publishes it. The app
+has no server of its own: the browser talks to Supabase directly.
+
+In Supabase, Authentication → URL Configuration must have the Pages address as
+the Site URL, or sign-up confirmation emails link to the wrong place.
+
 ## Design system
 
 The interface is built from shadcn components on Base UI, themed with the
