@@ -65,6 +65,7 @@ Add a component with `npx shadcn@latest add <name>`.
 ## Layout
 
 - `src/lib/types.ts`: people, parent links and partnerships.
+- `src/components/ShareDialog.tsx`, `src/lib/invite.ts`: sharing a tree. The owner makes an invite link (view or edit, valid 14 days); whoever opens it and signs in joins the tree.
 - `src/lib/events.ts`: the world events drawn behind the timeline; add or remove them there.
 - `src/lib/checks.ts`: the mistakes, gaps and suggestions listed on the People tab.
 - `src/lib/layout.ts`: turns a tree into timeline rows and estimates missing

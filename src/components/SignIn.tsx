@@ -24,7 +24,14 @@ import { Spinner } from "@/components/ui/spinner";
 import { fill, useT } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase/data";
 
-export function SignIn({ onViewSample }: { onViewSample: () => void }) {
+export function SignIn({
+  onViewSample,
+  notice,
+}: {
+  onViewSample: () => void;
+  /** Shown above the form, for someone who came by an invite link. */
+  notice?: string;
+}) {
   const t = useT();
   const id = useId();
   const [mode, setMode] = useState<"signIn" | "signUp">("signIn");
@@ -78,6 +85,12 @@ export function SignIn({ onViewSample }: { onViewSample: () => void }) {
       </div>
       <main className="flex flex-1 items-center justify-center p-4">
         <div className="flex w-full max-w-sm flex-col gap-4">
+          {notice && (
+            <Alert>
+              <MailCheckIcon />
+              <AlertTitle>{notice}</AlertTitle>
+            </Alert>
+          )}
           <Card>
             <CardHeader>
               <CardTitle>

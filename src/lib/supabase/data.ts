@@ -337,3 +337,106 @@ export async function importTree(treeId: string, data: ImportData) {
     throw error;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Sharing
+// ---------------------------------------------------------------------------
+
+/** What an invited person may do. Ownership is never handed out. */
+export type ShareRole = Exclude<Role, "owner">;
+export type Invite = {
+  id: string;
+  token: string;
+  role: ShareRole;
+  expires: string;
+};
+export type Member = { userId: string; email: string; role: Role };
+
+/** Everything the share dialog does, so that it can be tried without a server. */
+export type SharingApi = {
+  invites: () => Promise<Invite[]>;
+  createInvite: (role: ShareRole) => Promise<Invite>;
+  deleteInvite: (id: string) => Promise<void>;
+  members: () => Promise<Member[]>;
+  setRole: (userId: string, role: ShareRole) => Promise<void>;
+  remove: (userId: string) => Promise<void>;
+};
+
+type InviteRow = {
+  id: string;
+  token: string;
+  role: string;
+  expires_at: string;
+};
+const toInvite = (r: InviteRow): Invite => ({
+  id: r.id,
+  token: r.token,
+  role: r.role as ShareRole,
+  expires: r.expires_at,
+});
+
+export function sharingApi(treeId: string): SharingApi {
+  const db = supabase();
+  return {
+    invites: async () => {
+      const { data, error } = await db
+        .from("invites")
+        .select("id, token, role, expires_at")
+        .eq("tree_id", treeId)
+        .gt("expires_at", new Date().toISOString())
+        .order("created_at");
+      fail(error);
+      return (data ?? []).map(toInvite);
+    },
+    createInvite: async (role) => {
+      const { data, error } = await db
+        .from("invites")
+        .insert({ tree_id: treeId, role })
+        .select("id, token, role, expires_at")
+        .single();
+      fail(error);
+      return toInvite(data!);
+    },
+    deleteInvite: async (id) => {
+      const { error } = await db.from("invites").delete().eq("id", id);
+      fail(error);
+    },
+    members: async () => {
+      const { data, error } = await db.rpc("tree_member_list", {
+        tree: treeId,
+      });
+      fail(error);
+      type Row = { user_id: string; email: string; role: Role };
+      return ((data ?? []) as Row[]).map((r) => ({
+        userId: r.user_id,
+        email: r.email,
+        role: r.role,
+      }));
+    },
+    setRole: async (userId, role) => {
+      const { error } = await db
+        .from("tree_members")
+        .update({ role })
+        .eq("tree_id", treeId)
+        .eq("user_id", userId);
+      fail(error);
+    },
+    remove: async (userId) => {
+      const { error } = await db
+        .from("tree_members")
+        .delete()
+        .eq("tree_id", treeId)
+        .eq("user_id", userId);
+      fail(error);
+    },
+  };
+}
+
+/** Joins the tree an invite link is for, and says which tree that is. */
+export async function acceptInvite(token: string): Promise<string> {
+  const { data, error } = await supabase().rpc("accept_invite", {
+    invite_token: token,
+  });
+  fail(error);
+  return data as string;
+}

@@ -5,6 +5,7 @@ import type { Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ImportDialog } from "./ImportDialog";
+import { ShareDialog } from "./ShareDialog";
 import { SignIn } from "./SignIn";
 import { type TreeEditor, TreeWorkspace } from "./TreeWorkspace";
 import { TreeNameForm, UserMenu } from "./UserMenu";
@@ -22,8 +23,14 @@ import { fill, useHydrated, useLocale, useT } from "@/lib/i18n";
 import { exportJson } from "@/lib/export";
 import { assignFamilyColors } from "@/lib/families";
 import type { ImportData } from "@/lib/import";
+import {
+  forgetInvite,
+  keepInviteFromAddress,
+  pendingInvite,
+} from "@/lib/invite";
 import { sampleTree } from "@/lib/sample-data";
 import {
+  acceptInvite,
   addParentLink,
   addPartnership,
   createPerson,
@@ -36,6 +43,7 @@ import {
   removePartnership,
   saveFamilyColors,
   setPartnershipEnded,
+  sharingApi,
   supabase,
   type TreeSummary,
   updatePerson,
@@ -67,6 +75,7 @@ function SignedIn({ session }: { session: Session }) {
   const [failed, setFailed] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [importing, setImporting] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   const current = trees?.find((tree) => tree.id === pickedId) ?? trees?.[0];
   const currentId = current?.id;
@@ -120,6 +129,33 @@ function SignedIn({ session }: { session: Session }) {
     window.localStorage.setItem(TREE_KEY, id);
     setPickedId(id);
   };
+
+  // Someone who came by an invite link joins that tree and is shown it.
+  useEffect(() => {
+    const token = pendingInvite();
+    if (!token) return;
+    forgetInvite();
+    acceptInvite(token).then(
+      async (treeId) => {
+        const list = await fetchTrees(userId);
+        setTrees(list);
+        window.localStorage.setItem(TREE_KEY, treeId);
+        setPickedId(treeId);
+        const name = list.find((tree) => tree.id === treeId)?.name ?? "";
+        toast.success(fill(t.inviteAccepted, { tree: name }));
+      },
+      () => toast.error(t.inviteFailed),
+    );
+    // Runs once per sign-in: the invite is used up by then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
+
+  const currentIsOwner = current?.role === "owner";
+  const sharingFor = currentIsOwner ? currentId : undefined;
+  const share = useMemo(
+    () => (sharingFor ? sharingApi(sharingFor) : undefined),
+    [sharingFor],
+  );
 
   const create = async (name: string) => {
     try {
@@ -275,6 +311,7 @@ function SignedIn({ session }: { session: Session }) {
     <UserMenu
       email={email}
       trees={{ list: trees, currentId, onPick: pick, onCreate: create }}
+      onShare={share ? () => setSharing(true) : undefined}
       onImport={current && editor ? () => setImporting(true) : undefined}
       onExport={
         current && loaded?.id === current.id && loaded.data.people.length > 0
@@ -343,6 +380,14 @@ function SignedIn({ session }: { session: Session }) {
         treeName={current.name}
         onImport={runImport}
       />
+      {share && (
+        <ShareDialog
+          open={sharing}
+          onOpenChange={setSharing}
+          treeName={current.name}
+          api={share}
+        />
+      )}
     </>
   );
 }
@@ -384,6 +429,11 @@ function Live() {
   const t = useT();
   const session = useSession();
   const [sample, setSample] = useState(false);
+  // An invite in the address is set aside before anything else happens.
+  const [invited] = useState(() => {
+    keepInviteFromAddress();
+    return pendingInvite() !== null;
+  });
   if (session === undefined) {
     return (
       <Centered>
@@ -393,5 +443,10 @@ function Live() {
   }
   if (session) return <SignedIn key={session.user.id} session={session} />;
   if (sample) return <Sample onLeave={() => setSample(false)} />;
-  return <SignIn onViewSample={() => setSample(true)} />;
+  return (
+    <SignIn
+      onViewSample={() => setSample(true)}
+      notice={invited ? t.inviteSignIn : undefined}
+    />
+  );
 }

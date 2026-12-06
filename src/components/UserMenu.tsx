@@ -5,6 +5,7 @@ import {
   DownloadIcon,
   LogOutIcon,
   PlusIcon,
+  Share2Icon,
   UploadIcon,
   UserIcon,
 } from "lucide-react";
@@ -93,6 +94,7 @@ type TreeChoice = { id: string; name: string };
 export function UserMenu({
   email,
   trees,
+  onShare,
   onImport,
   onExport,
   onSignOut,
@@ -105,6 +107,8 @@ export function UserMenu({
     onCreate: (name: string) => Promise<void>;
   };
   /** Left out when the person may not change the current tree. */
+  /** Opens the share dialog; only for the owner of the tree. */
+  onShare?: () => void;
   onImport?: () => void;
   onExport?: () => void;
   onSignOut?: () => void;
@@ -160,9 +164,15 @@ export function UserMenu({
               <DropdownMenuSeparator />
             </>
           )}
-          {(onImport || onExport) && (
+          {(onShare || onImport || onExport) && (
             <>
               <DropdownMenuGroup>
+                {onShare && (
+                  <DropdownMenuItem onClick={onShare}>
+                    <Share2Icon />
+                    {t.share}
+                  </DropdownMenuItem>
+                )}
                 {onImport && (
                   <DropdownMenuItem onClick={onImport}>
                     <UploadIcon />
