@@ -391,6 +391,11 @@ branches, drawn by the owner. Do not redraw or restyle it. It takes the text col
 name it is `size-6 text-primary`. `src/app/icon.svg` is the same mark in white
 on the primary green, for the browser tab.
 
+`GoogleIcon` in `src/components/GoogleIcon.tsx` is Google's "G" for the
+sign-in button. It keeps Google's four colors in both themes: the one
+exception to "never a raw color in a component", because a brand mark is not
+ours to recolor.
+
 ## Timeline
 
 The chart in `src/components/TimelineChart.tsx` is SVG. It uses the shared

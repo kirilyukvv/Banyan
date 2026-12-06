@@ -3,6 +3,7 @@
 import { CircleAlertIcon, MailCheckIcon } from "lucide-react";
 import Link from "next/link";
 import { useId, useState } from "react";
+import { GoogleIcon } from "./GoogleIcon";
 import { Logo } from "./Logo";
 import { UserMenu } from "./UserMenu";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -118,6 +119,7 @@ export function SignIn({
                 disabled={busy}
                 onClick={google}
               >
+                <GoogleIcon data-icon="inline-start" />
                 {t.withGoogle}
               </Button>
               <div
