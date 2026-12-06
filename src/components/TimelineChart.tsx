@@ -26,7 +26,6 @@ const MAX_K = 12;
 /** Rows of world event names under the year ruler, and the height of one. */
 const EVENT_LANES = 3;
 const EVENT_LANE_H = 16;
-const EVENTS_KEY = "banyan.events";
 /** How much of a living person's bar fades out before today. */
 const FADE_W = 36;
 
@@ -94,16 +93,9 @@ export function TimelineChart({
   const [view, setView] = useState<View>(initial);
   const [width, setWidth] = useState(1200);
   const locale = useLocale();
-  // World events stay hidden until the reader turns them on.
-  const [showEvents, setShowEvents] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      window.localStorage.getItem(EVENTS_KEY) === "on",
-  );
-  const toggleEvents = () => {
-    window.localStorage.setItem(EVENTS_KEY, showEvents ? "off" : "on");
-    setShowEvents(!showEvents);
-  };
+  // World events start hidden every time; the globe button shows them.
+  const [showEvents, setShowEvents] = useState(false);
+  const toggleEvents = () => setShowEvents(!showEvents);
   // Where the ruler ends and the bars begin.
   const top = AXIS_H + (showEvents ? EVENT_LANES * EVENT_LANE_H + 6 : 0);
 
