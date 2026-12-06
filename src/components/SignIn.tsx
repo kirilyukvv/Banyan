@@ -1,11 +1,12 @@
 "use client";
 
 import { CircleAlertIcon, MailCheckIcon } from "lucide-react";
+import Link from "next/link";
 import { useId, useState } from "react";
 import { Logo } from "./Logo";
 import { UserMenu } from "./UserMenu";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -74,6 +75,18 @@ export function SignIn({
     setBusy(false);
   };
 
+  const google = async () => {
+    setError(null);
+    const { error } = await supabase().auth.signInWithOAuth({
+      provider: "google",
+      // Back to this page, including the path the site is served under.
+      options: {
+        redirectTo: window.location.origin + window.location.pathname,
+      },
+    });
+    if (error) setError(error.message);
+  };
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="flex items-center justify-between px-4 py-2">
@@ -99,6 +112,20 @@ export function SignIn({
               <CardDescription>{t.signInIntro}</CardDescription>
             </CardHeader>
             <CardContent>
+              <Button
+                variant="outline"
+                className="w-full"
+                disabled={busy}
+                onClick={google}
+              >
+                {t.withGoogle}
+              </Button>
+              <div
+                role="separator"
+                className="my-4 flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
+              >
+                {t.orDivider}
+              </div>
               <form onSubmit={submit}>
                 <FieldGroup>
                   <Field>
@@ -169,6 +196,12 @@ export function SignIn({
             <Button variant="ghost" onClick={onViewSample}>
               {t.viewSample}
             </Button>
+            <Link
+              href="/privacy"
+              className={buttonVariants({ variant: "link", size: "sm" })}
+            >
+              {t.privacy}
+            </Link>
           </div>
         </div>
       </main>
