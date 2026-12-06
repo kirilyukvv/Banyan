@@ -97,7 +97,8 @@ function estimateBirthYears(
 /**
  * One row per person. Rows are ordered by walking each family from its oldest
  * ancestor: a person, then their partners, then their children, so parents sit
- * above their descendants and couples sit next to each other.
+ * above their descendants and couples sit next to each other. The parents of a
+ * partner who married in are placed just above the couple.
  */
 export function layoutTimeline(tree: TreeData, currentYear: number): Layout {
   const rel = buildRelations(tree);
@@ -110,22 +111,55 @@ export function layoutTimeline(tree: TreeData, currentYear: number): Layout {
   const seen = new Set<string>();
   const hasParents = (id: string) => (rel.parents.get(id)?.length ?? 0) > 0;
 
-  const place = (id: string) => {
-    if (seen.has(id)) return;
+  const push = (id: string) => {
     seen.add(id);
     order.push(id);
-    const partners = [...(rel.partners.get(id) ?? [])].sort(byBirth);
-    for (const partner of partners) {
-      // A partner with parents in the tree is placed within their own family.
-      if (seen.has(partner) || hasParents(partner)) continue;
-      seen.add(partner);
-      order.push(partner);
+  };
+  const sorted = (ids: string[] | undefined) => [...(ids ?? [])].sort(byBirth);
+
+  // Puts a person's ancestors in the order, oldest first, without their other
+  // descendants; `lifted` collects them so those can follow later.
+  const liftAncestors = (id: string, lifted: string[]) => {
+    for (const parent of sorted(rel.parents.get(id))) {
+      if (seen.has(parent)) continue;
+      liftAncestors(parent, lifted);
+      push(parent);
+      lifted.push(parent);
+    }
+  };
+
+  // A person's partners, right under them, then the children of them all.
+  // A partner's other partners come along, so nobody who married is left out.
+  const descend = (id: string) => {
+    const group = [id];
+    for (const member of group) {
+      for (const partner of sorted(rel.partners.get(member))) {
+        if (group.includes(partner)) continue;
+        if (!seen.has(partner)) push(partner);
+        else if (member !== id) continue;
+        group.push(partner);
+      }
     }
     const kids = new Set<string>();
-    for (const parent of [id, ...partners]) {
+    for (const parent of group) {
       for (const kid of rel.children.get(parent) ?? []) kids.add(kid);
     }
-    for (const kid of [...kids].sort(byBirth)) place(kid);
+    for (const kid of sorted([...kids])) place(kid);
+  };
+
+  const place = (id: string) => {
+    if (seen.has(id)) return;
+    // A partner who has parents in the tree brings them along: they go just
+    // above the couple, so that the couple stays together and nobody's
+    // parents end up far away.
+    const lifted: string[] = [];
+    for (const partner of sorted(rel.partners.get(id))) {
+      if (!seen.has(partner)) liftAncestors(partner, lifted);
+    }
+    push(id);
+    descend(id);
+    // The partner's side of the family follows the couple's own descendants.
+    for (const ancestor of lifted) descend(ancestor);
   };
 
   const ids = tree.people.map((p) => p.id);

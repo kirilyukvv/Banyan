@@ -28,6 +28,8 @@ const EVENT_LANES = 3;
 const EVENT_LANE_H = 16;
 /** How much of a living person's bar fades out before today. */
 const FADE_W = 36;
+/** How faint people become who are not close to the selected person. */
+const PALE = 0.25;
 
 /** The paints of a fading bar: its fill, its fill when selected, its outline. */
 type FadePart = "soft" | "strong" | "edge" | "edge-selected";
@@ -202,6 +204,22 @@ export function TimelineChart({
       )
     : [];
 
+  // With someone selected, everyone but them and their closest relatives
+  // (parents, partners, children) steps back.
+  const near = selectedId
+    ? new Set([
+        selectedId,
+        ...(relations.parents.get(selectedId) ?? []),
+        ...(relations.partners.get(selectedId) ?? []),
+        ...(relations.children.get(selectedId) ?? []),
+      ])
+    : null;
+  const pale = (...ids: string[]) =>
+    near && !ids.every((id) => near.has(id)) ? PALE : undefined;
+  // A line stands out only when it leads to the selected person.
+  const paleLine = (...ids: string[]) =>
+    selectedId && !ids.includes(selectedId) ? PALE : undefined;
+
   const zoomButton = (
     label: string,
     icon: React.ReactNode,
@@ -317,7 +335,10 @@ export function TimelineChart({
               selectedId === child.person.id ||
               parents.some((p) => p.person.id === selectedId);
             return (
-              <g key={child.person.id}>
+              <g
+                key={child.person.id}
+                opacity={active ? undefined : paleLine()}
+              >
                 <line
                   x1={cx}
                   x2={cx}
@@ -343,6 +364,7 @@ export function TimelineChart({
               <g
                 key={r.person.id}
                 data-person={r.person.id}
+                opacity={pale(r.person.id)}
                 tabIndex={0}
                 role="button"
                 aria-label={`${[fullName(r.person), maidenOf(r.person) && `(${maidenOf(r.person)})`].filter(Boolean).join(" ")}, ${lifespan(r.person)}`}
@@ -396,6 +418,7 @@ export function TimelineChart({
               typeof cx === "number" ? (
                 <circle
                   key={`${r.person.id}-${i}`}
+                  opacity={pale(r.person.id)}
                   data-unsure={i === 0 ? "start" : "end"}
                   cx={cx}
                   cy={rowMid(r.row)}
@@ -416,6 +439,7 @@ export function TimelineChart({
               return (
                 <circle
                   key={`${id}-${child.person.id}`}
+                  opacity={paleLine(id, child.person.id)}
                   cx={x(child.start)}
                   cy={rowMid(parent.row)}
                   r="3.5"
@@ -440,7 +464,7 @@ export function TimelineChart({
             // A partnership that is over is drawn dashed.
             const dash = p.ended ? "3 3" : undefined;
             return (
-              <g key={p.id} pointerEvents="none">
+              <g key={p.id} pointerEvents="none" opacity={paleLine(p.a, p.b)}>
                 <line
                   x1={px - 2}
                   x2={px - 2}
@@ -491,6 +515,7 @@ export function TimelineChart({
               <text
                 key={r.person.id}
                 data-person={r.person.id}
+                opacity={pale(r.person.id)}
                 className="cursor-pointer fill-foreground stroke-background/70 [paint-order:stroke]"
                 x={labelX}
                 y={y + BAR_H / 2}

@@ -377,6 +377,7 @@ family color by hand.
 | --- | --- |
 | A person's bar on the timeline | `fill-family-soft stroke-family` |
 | The selected bar | `fill-family-strong stroke-family`, with a thicker outline |
+| Everyone else while a person is selected | 25% opacity, except the selected person's parents, partners and children; lines stay full only where they lead to the selected person |
 | The dot before a name in a list | `size-2.5 rounded-full bg-family` |
 | A city on the map | a ring of `stroke-family` arcs, one per family living there, each as long as its share of the people; `stroke-muted-foreground` for people with no surname |
 
