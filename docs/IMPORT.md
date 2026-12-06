@@ -42,7 +42,7 @@ CSV and JSON take the same date forms:
 | `1922` | The year alone |
 | `1922-03` or `03.1922` | Month and year |
 | `1922-03-14` or `14.03.1922` | A full date |
-| `~1895`, `about 1895`, `около 1895`, `1895?` | An approximate year |
+| `~1895`, `about 1895`, `около 1895`, `1895?` | An approximate date. The mark works with any of the forms above: `~03.1922`, `about 14.03.1922`. |
 
 Years run from 1000 to the current year. A date Banyan cannot understand is
 left empty, and the dialog says how many there were.

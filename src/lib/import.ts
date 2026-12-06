@@ -117,14 +117,14 @@ function validDate(
   currentYear: number,
 ): FuzzyDate | null {
   if (year < 1000 || year > currentYear) return null;
-  if (approx || month === undefined) {
-    return approx ? { year, approx: true } : { year };
-  }
+  // "About" applies to the date as far as it is given.
+  const about = approx ? { approx: true } : {};
+  if (month === undefined) return { year, ...about };
   if (month < 1 || month > 12) return null;
-  if (day === undefined) return { year, month };
+  if (day === undefined) return { year, month, ...about };
   // Day 0 of the next month is the last day of this one.
   if (day < 1 || day > new Date(year, month, 0).getDate()) return null;
-  return { year, month, day };
+  return { year, month, day, ...about };
 }
 
 const APPROX = /^(~|≈|abt\.?|about|circa|ca\.?|c\.|около|ок\.?|примерно)\s*/i;

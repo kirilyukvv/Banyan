@@ -1,6 +1,7 @@
 "use client";
 
 import { useFamilyColor } from "./FamilyColors";
+import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { Item, ItemContent, ItemTitle } from "@/components/ui/item";
 import { fullName, lifespan, shortName, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -41,6 +42,11 @@ export function PersonItem({
           aria-hidden="true"
           className="size-2.5 shrink-0 rounded-full bg-family"
         />
+      )}
+      {person.avatarUrl && (
+        <Avatar size="sm">
+          <AvatarImage src={person.avatarUrl} alt="" />
+        </Avatar>
       )}
       <ItemContent>
         <ItemTitle className="block w-auto">

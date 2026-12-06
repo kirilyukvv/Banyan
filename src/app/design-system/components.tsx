@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { Calendar } from "@/components/ui/calendar";
+import { Slider } from "@/components/ui/slider";
 import {
   Table,
   TableBody,
@@ -627,6 +628,16 @@ export function ComponentGallery() {
               </TableBody>
             </Table>
           </div>
+        </Demo>
+        <Demo title="Slider">
+          <Slider
+            aria-label="Zoom"
+            min={1}
+            max={4}
+            step={0.01}
+            defaultValue={[2]}
+            className="max-w-64"
+          />
         </Demo>
         <Demo title="Calendar">
           <Calendar

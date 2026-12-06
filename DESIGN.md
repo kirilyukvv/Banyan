@@ -321,7 +321,8 @@ them before writing new markup.
 | A row in a list | `Item` |
 | A group of content | `Card` |
 | A status or a role | `Badge` |
-| A person without a photo | `Avatar` with initials |
+| A person's profile photo | `Avatar`: the photo, or initials without one |
+| A value on a scale, such as zoom | `Slider` |
 | A message in the page | `Alert` |
 | A message after an action | `toast()` from `sonner`. The `Toaster` is already mounted in the root layout. |
 | Nothing to show | `Empty` |
@@ -408,6 +409,7 @@ tokens plus five of its own, as `fill-*` and `stroke-*` utilities.
 | The selected bar | a stronger fill and a thicker outline; `timeline-bar-selected`, outlined with `primary`, with no surname |
 | Dates estimated from relatives | the same bar with a dashed outline |
 | A living person | the bar fades out towards today: it has no end yet. Painted with a gradient, not a mask: a mask per bar made dragging slow |
+| A profile photo | a round picture before the name, on bars of people who have one |
 | An uncertain date (estimated or marked approximate) | a `destructive` dot on that end of the bar |
 | The line from parents to a child | `timeline-link`; `primary` when either end is selected |
 | A partnership | a double line in `timeline-partner` |
@@ -425,6 +427,15 @@ palette: a terracotta, so that partnerships stand apart from parent links.
 On a bar, the name is `foreground` and the years are `muted-foreground`. On
 the selected bar the years are `foreground` too, because its fill is too
 strong for the muted color.
+
+## Photos
+
+A person's photos sit at the end of their card as a grid of square
+thumbnails; a click opens one in a `Dialog` with its actions. The profile
+photo is chosen in `AvatarCropper`: a `Dialog` where the picture is dragged
+under a round frame and zoomed with a `Slider` (the wheel and the arrow, plus
+and minus keys work too). The first photo added to someone without a profile
+photo opens the cropper by itself.
 
 ## Data checks
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { PersonPhotos } from "./PersonPhotos";
+import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import {
   HeartCrackIcon,
   InfoIcon,
@@ -47,6 +49,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FAMILY_COLOR_COUNT, familyKey, familyName } from "@/lib/families";
 import { displayName, fill, formatDate, fullName, useT } from "@/lib/i18n";
 import type { Relations, Row } from "@/lib/layout";
+import type { PhotosApi } from "@/lib/supabase/data";
 import type { FuzzyDate, Partnership, Person } from "@/lib/types";
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
@@ -79,6 +82,7 @@ export function PersonPanel({
   relations,
   partnerships,
   editor,
+  photos,
   onSelect,
   onClose,
 }: {
@@ -88,6 +92,8 @@ export function PersonPanel({
   partnerships: Partnership[];
   /** Left out when the tree is read-only. */
   editor?: PanelEditor;
+  /** The person's photos; left out where there is nowhere to keep them. */
+  photos?: PhotosApi;
   onSelect: (id: string) => void;
   onClose: () => void;
 }) {
@@ -185,7 +191,12 @@ export function PersonPanel({
       className="flex max-h-[60dvh] w-full shrink-0 flex-col gap-4 overflow-y-auto border-t bg-card p-4 text-card-foreground md:max-h-none md:w-80 md:border-t-0 md:border-l"
     >
       <div className="flex items-start justify-between gap-3">
-        <div>
+        {p.avatarUrl && (
+          <Avatar className="size-14">
+            <AvatarImage src={p.avatarUrl} alt="" />
+          </Avatar>
+        )}
+        <div className="min-w-0 flex-1">
           <h2 className="font-heading text-lg leading-snug font-semibold">
             {name}
           </h2>
@@ -456,6 +467,17 @@ export function PersonPanel({
           </form>
         </DialogContent>
       </Dialog>
+      {photos && (
+        <PersonPhotos
+          // Another person starts with their own photos.
+          key={p.id}
+          personId={p.id}
+          name={name}
+          hasAvatar={Boolean(p.avatar)}
+          api={photos}
+          canEdit={Boolean(editor)}
+        />
+      )}
     </aside>
   );
 }

@@ -28,18 +28,21 @@ function toColumns(d: FuzzyDate | undefined): DateColumns {
   if (!d) return { date: null, precision: null };
   const pad = (n: number, width = 2) => String(n).padStart(width, "0");
   const exact = Boolean(d.month && d.day);
-  const precision = d.approx
-    ? "about"
-    : exact
-      ? "exact"
-      : d.month
-        ? "month"
+  // An approximate date keeps as much of itself as was given.
+  const precision = exact
+    ? d.approx
+      ? "about_exact"
+      : "exact"
+    : d.month
+      ? d.approx
+        ? "about_month"
+        : "month"
+      : d.approx
+        ? "about"
         : "year";
   // Parts that are not known are stored as the first month or day.
-  const month = precision === "about" ? 1 : (d.month ?? 1);
-  const day = precision === "exact" ? (d.day ?? 1) : 1;
   return {
-    date: `${pad(d.year, 4)}-${pad(month)}-${pad(day)}`,
+    date: `${pad(d.year, 4)}-${pad(d.month ?? 1)}-${pad(exact ? d.day! : 1)}`,
     precision,
   };
 }
@@ -51,6 +54,8 @@ function fromColumns(
   if (!date) return undefined;
   const [year, month, day] = date.split("-").map(Number);
   if (precision === "about") return { year, approx: true };
+  if (precision === "about_month") return { year, month, approx: true };
+  if (precision === "about_exact") return { year, month, day, approx: true };
   if (precision === "exact") return { year, month, day };
   if (precision === "month") return { year, month };
   return { year };
@@ -145,6 +150,7 @@ export async function fetchTree(treeId: string): Promise<TreeData> {
           : undefined,
       living: r.is_living,
       notes: r.notes ?? undefined,
+      avatar: r.avatar_path ?? undefined,
     })),
     parentLinks: (links.data ?? []).map((r) => ({
       childId: r.child_id,
@@ -439,4 +445,149 @@ export async function acceptInvite(token: string): Promise<string> {
   });
   fail(error);
   return data as string;
+}
+
+// ---------------------------------------------------------------------------
+// Photos
+// ---------------------------------------------------------------------------
+
+const BUCKET = "photos";
+/** How long a link to a photo works. A reload of the tree makes new ones. */
+const LINK_SECONDS = 24 * 60 * 60;
+
+export type Photo = { id: string; path: string; url: string };
+
+/** Everything the photo gallery does, so that it can be tried without a server. */
+export type PhotosApi = {
+  list: (personId: string) => Promise<Photo[]>;
+  add: (personId: string, image: Blob) => Promise<Photo>;
+  remove: (photo: Photo) => Promise<void>;
+  /** The stored image itself, for cropping a profile picture out of it. */
+  image: (photo: Photo) => Promise<Blob>;
+  /** Sets the profile picture, or removes it with `null`. */
+  setAvatar: (personId: string, image: Blob | null) => Promise<void>;
+};
+
+// Links already made, by path, so that a reload of the tree does not make the
+// browser fetch every picture again.
+const links = new Map<string, { url: string; until: number }>();
+
+/** Temporary links to stored photos; a path that fails is left out. */
+async function photoUrls(paths: string[]): Promise<Map<string, string>> {
+  const now = Date.now();
+  const missing = paths.filter(
+    (p) => (links.get(p)?.until ?? 0) < now + 60_000,
+  );
+  if (missing.length > 0) {
+    const { data, error } = await supabase()
+      .storage.from(BUCKET)
+      .createSignedUrls(missing, LINK_SECONDS);
+    fail(error);
+    for (const row of data ?? []) {
+      if (row.path && row.signedUrl) {
+        links.set(row.path, {
+          url: row.signedUrl,
+          until: now + LINK_SECONDS * 1000,
+        });
+      }
+    }
+  }
+  const found = new Map<string, string>();
+  for (const p of paths) {
+    const link = links.get(p);
+    if (link) found.set(p, link.url);
+  }
+  return found;
+}
+
+/** Fills in the link to each person's profile picture. */
+export async function withAvatarUrls(tree: TreeData): Promise<TreeData> {
+  const paths = tree.people.flatMap((p) => (p.avatar ? [p.avatar] : []));
+  if (paths.length === 0) return tree;
+  // A tree is still worth showing when its pictures cannot be reached.
+  const urls = await photoUrls(paths).catch(() => new Map<string, string>());
+  return {
+    ...tree,
+    people: tree.people.map((p) =>
+      p.avatar ? { ...p, avatarUrl: urls.get(p.avatar) } : p,
+    ),
+  };
+}
+
+async function upload(path: string, image: Blob) {
+  const { error } = await supabase()
+    .storage.from(BUCKET)
+    .upload(path, image, { contentType: "image/jpeg" });
+  fail(error);
+}
+
+export function photosApi(treeId: string): PhotosApi {
+  const db = supabase();
+  const files = () => db.storage.from(BUCKET);
+  const folder = (personId: string) => `${treeId}/${personId}`;
+  return {
+    list: async (personId) => {
+      const { data, error } = await db
+        .from("photos")
+        .select("id, path")
+        .eq("person_id", personId)
+        .order("created_at");
+      fail(error);
+      const rows = (data ?? []) as { id: string; path: string }[];
+      const urls = await photoUrls(rows.map((r) => r.path));
+      return rows.flatMap((r) => {
+        const url = urls.get(r.path);
+        return url ? [{ id: r.id, path: r.path, url }] : [];
+      });
+    },
+    add: async (personId, image) => {
+      const path = `${folder(personId)}/${crypto.randomUUID()}.jpg`;
+      await upload(path, image);
+      const { data, error } = await db
+        .from("photos")
+        .insert({ tree_id: treeId, person_id: personId, path })
+        .select("id")
+        .single();
+      fail(error);
+      const url = (await photoUrls([path])).get(path) ?? "";
+      return { id: data!.id, path, url };
+    },
+    remove: async (photo) => {
+      const { error } = await db.from("photos").delete().eq("id", photo.id);
+      fail(error);
+      await files().remove([photo.path]);
+    },
+    image: async (photo) => {
+      const { data, error } = await files().download(photo.path);
+      fail(error);
+      return data!;
+    },
+    setAvatar: async (personId, image) => {
+      const { data: before, error: readError } = await db
+        .from("people")
+        .select("avatar_path")
+        .eq("id", personId)
+        .single();
+      fail(readError);
+      const path = image
+        ? `${folder(personId)}/avatar-${crypto.randomUUID()}.jpg`
+        : null;
+      if (path && image) await upload(path, image);
+      const { error } = await db
+        .from("people")
+        .update({ avatar_path: path })
+        .eq("id", personId);
+      fail(error);
+      const old = (before as { avatar_path: string | null }).avatar_path;
+      if (old) await files().remove([old]);
+    },
+  };
+}
+
+/** Removes a person's stored pictures. Their rows go with the person. */
+export async function removePersonFiles(treeId: string, personId: string) {
+  const files = supabase().storage.from(BUCKET);
+  const { data } = await files.list(`${treeId}/${personId}`);
+  const paths = (data ?? []).map((f) => `${treeId}/${personId}/${f.name}`);
+  if (paths.length > 0) await files.remove(paths);
 }

@@ -28,6 +28,8 @@ const EVENT_LANES = 3;
 const EVENT_LANE_H = 16;
 /** How much of a living person's bar fades out before today. */
 const FADE_W = 36;
+/** The side of a profile picture on a bar. */
+const AVATAR = 20;
 /** How faint people become who are not close to the selected person. */
 const PALE = 0.25;
 
@@ -275,6 +277,10 @@ export function TimelineChart({
               <stop offset="1" className={color} stopOpacity="0" />
             </linearGradient>
           ))}
+          {/* Rounds a profile picture, whatever its size. */}
+          <clipPath id="banyan-round" clipPathUnits="objectBoundingBox">
+            <circle cx="0.5" cy="0.5" r="0.5" />
+          </clipPath>
           <clipPath id="banyan-body">
             <rect x="0" y={top} width="100%" height="100%" />
           </clipPath>
@@ -512,27 +518,40 @@ export function TimelineChart({
             const selected = selectedId === r.person.id;
             const maiden = maidenOf(r.person);
             return (
-              <text
-                key={r.person.id}
-                data-person={r.person.id}
-                opacity={pale(r.person.id)}
-                className="cursor-pointer fill-foreground stroke-background/70 [paint-order:stroke]"
-                x={labelX}
-                y={y + BAR_H / 2}
-                dominantBaseline="central"
-                fontSize="13"
-                strokeWidth="3"
-              >
-                <tspan fontWeight="600">{fullName(r.person)}</tspan>
-                {maiden && <tspan dx="4">({maiden})</tspan>}
-                <tspan
-                  dx="8"
-                  fontSize="11"
-                  className={selected ? undefined : "fill-muted-foreground"}
+              <g key={r.person.id} opacity={pale(r.person.id)}>
+                {r.person.avatarUrl && (
+                  <image
+                    data-person={r.person.id}
+                    href={r.person.avatarUrl}
+                    x={labelX - 4}
+                    y={y + (BAR_H - AVATAR) / 2}
+                    width={AVATAR}
+                    height={AVATAR}
+                    preserveAspectRatio="xMidYMid slice"
+                    clipPath="url(#banyan-round)"
+                    className="cursor-pointer"
+                  />
+                )}
+                <text
+                  data-person={r.person.id}
+                  className="cursor-pointer fill-foreground stroke-background/70 [paint-order:stroke]"
+                  x={labelX + (r.person.avatarUrl ? AVATAR + 2 : 0)}
+                  y={y + BAR_H / 2}
+                  dominantBaseline="central"
+                  fontSize="13"
+                  strokeWidth="3"
                 >
-                  {lifespan(r.person)}
-                </tspan>
-              </text>
+                  <tspan fontWeight="600">{fullName(r.person)}</tspan>
+                  {maiden && <tspan dx="4">({maiden})</tspan>}
+                  <tspan
+                    dx="8"
+                    fontSize="11"
+                    className={selected ? undefined : "fill-muted-foreground"}
+                  >
+                    {lifespan(r.person)}
+                  </tspan>
+                </text>
+              </g>
             );
           })}
         </g>

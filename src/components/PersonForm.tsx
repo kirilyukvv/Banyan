@@ -228,29 +228,36 @@ function parseDate(
 ): { date?: FuzzyDate; error?: string } {
   const parts = dateParts(text.text);
   if (!parts) return { error: t.errorDateFormat };
-  const { day, month, year } = parts;
+  const { year } = parts;
+  // Zeros stand for a part that is not known: 00.00.1950 is the year 1950.
+  const known = (part: string) => (/^0+$/.test(part) ? "" : part);
+  const day = known(parts.day);
+  const month = known(parts.month);
   if (!day && !month && !year) return {};
   if (!year) return { error: t.errorDateNeedsYear };
   const y = Number(year);
   if (!/^\d{4}$/.test(year) || y < 1000 || y > new Date().getFullYear()) {
     return { error: t.errorYear };
   }
-  if (text.approx) return { date: { year: y, approx: true } };
+  // "Approximate" applies to the date as far as it is given.
+  const approx = text.approx ? { approx: true } : {};
   if (!month) {
-    return day ? { error: t.errorDayNeedsMonth } : { date: { year: y } };
+    return day
+      ? { error: t.errorDayNeedsMonth }
+      : { date: { year: y, ...approx } };
   }
   const m = Number(month);
   if (!/^\d{1,2}$/.test(month) || m < 1 || m > 12) {
     return { error: t.errorMonth };
   }
-  if (!day) return { date: { year: y, month: m } };
+  if (!day) return { date: { year: y, month: m, ...approx } };
   const d = Number(day);
   // Day 0 of the next month is the last day of this one.
   const lastDay = new Date(y, m, 0).getDate();
   if (!/^\d{1,2}$/.test(day) || d < 1 || d > lastDay) {
     return { error: t.errorDay };
   }
-  return { date: { year: y, month: m, day: d } };
+  return { date: { year: y, month: m, day: d, ...approx } };
 }
 
 function isBefore(a: FuzzyDate, b: FuzzyDate): boolean {
@@ -330,7 +337,7 @@ function DateFields({
                 onSelect={(day) => {
                   if (!day) return;
                   onChange({
-                    approx: false,
+                    ...value,
                     text: [
                       pad(day.getDate()),
                       pad(day.getMonth() + 1),

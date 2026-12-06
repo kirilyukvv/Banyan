@@ -43,10 +43,13 @@ import {
   removePartnership,
   saveFamilyColors,
   setPartnershipEnded,
+  photosApi,
+  removePersonFiles,
   sharingApi,
   supabase,
   type TreeSummary,
   updatePerson,
+  withAvatarUrls,
 } from "@/lib/supabase/data";
 import { useSession } from "@/lib/supabase/session";
 import type { TreeData } from "@/lib/types";
@@ -96,7 +99,7 @@ function SignedIn({ session }: { session: Session }) {
   const canEdit = current !== undefined && current.role !== "viewer";
   const load = useCallback(
     async (treeId: string): Promise<TreeData> => {
-      const data = await fetchTree(treeId);
+      const data = await withAvatarUrls(await fetchTree(treeId));
       const { colors, fresh } = assignFamilyColors(
         data.people,
         data.familyColors,
@@ -224,6 +227,8 @@ function SignedIn({ session }: { session: Session }) {
         }, t.saved),
       deletePerson: async (id) =>
         (await run(async () => {
+          // Their pictures first: once the person is gone, nothing points at them.
+          await removePersonFiles(treeId, id).catch(() => {});
           await deletePerson(id);
           return true;
         }, t.personDeleted)) ?? false,
@@ -249,6 +254,19 @@ function SignedIn({ session }: { session: Session }) {
         }, t.linkRemoved)) ?? false,
     };
   }, [current, loaded, reload, t]);
+
+  // Photos reload the tree when the profile picture changes, to show it.
+  const photos = useMemo(() => {
+    if (!currentId) return undefined;
+    const api = photosApi(currentId);
+    return {
+      ...api,
+      setAvatar: async (personId: string, image: Blob | null) => {
+        await api.setAvatar(personId, image);
+        await reload();
+      },
+    };
+  }, [currentId, reload]);
 
   const runImport = async (data: ImportData) => {
     if (!current) return false;
@@ -363,6 +381,7 @@ function SignedIn({ session }: { session: Session }) {
         key={current.id}
         tree={loaded.data}
         editor={editor}
+        photos={photos}
         actions={menu}
         emptyActions={
           editor && (

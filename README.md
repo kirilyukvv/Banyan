@@ -27,7 +27,15 @@ Each surname is a family with its own color on the timeline and in lists.
 Colors are given out automatically, stay the same from then on, and can be
 changed from the card of anyone in the family.
 
-Not built yet: inviting relatives, photos and change history.
+Each person can have photos. One of them, cropped to a circle, is the profile
+photo shown on the timeline bar, on the card and in lists. Photos are shrunk in
+the browser before upload and kept in a private Supabase Storage bucket that
+only people with access to the tree can read. An export does not include them.
+
+A date can be marked approximate whether it is a year, a month or a full date.
+In the date field, zeros stand for an unknown day or month: `00.00.1950`.
+
+Not built yet: change history.
 
 ## Run locally
 

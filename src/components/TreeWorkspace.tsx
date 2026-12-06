@@ -27,7 +27,7 @@ import { useMediaQuery, useT } from "@/lib/i18n";
 import { assignFamilyColors } from "@/lib/families";
 import { findIssues } from "@/lib/checks";
 import { buildRelations, layoutTimeline } from "@/lib/layout";
-import type { PersonDraft } from "@/lib/supabase/data";
+import type { PersonDraft, PhotosApi } from "@/lib/supabase/data";
 import type { FuzzyDate, Person, TreeData } from "@/lib/types";
 
 // The map and its country outlines load only when the Map tab is opened.
@@ -78,6 +78,7 @@ export function TreeWorkspace(props: React.ComponentProps<typeof Workspace>) {
 function Workspace({
   tree,
   editor,
+  photos,
   title,
   actions,
   emptyActions,
@@ -86,6 +87,8 @@ function Workspace({
   tree: TreeData;
   /** Left out when the tree is read-only. */
   editor?: TreeEditor;
+  /** Photos of the people; left out where there is nowhere to keep them. */
+  photos?: PhotosApi;
   /** Shown beside the app name, such as the tree menu. */
   title?: React.ReactNode;
   /** Shown in the app bar after the add button, such as the account menu. */
@@ -238,6 +241,7 @@ function Workspace({
             people={people}
             relations={relations}
             partnerships={tree.partnerships}
+            photos={photos}
             editor={
               editor && {
                 onEdit: () =>

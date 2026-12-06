@@ -11,6 +11,7 @@ import {
 import { useState } from "react";
 import { useFamilyColors } from "./FamilyColors";
 import { PersonItem } from "./PersonItem";
+import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -227,6 +228,11 @@ export function PeopleList({
                               family !== undefined && "bg-family",
                             )}
                           />
+                          {p.avatarUrl && (
+                            <Avatar size="sm" className="self-center">
+                              <AvatarImage src={p.avatarUrl} alt="" />
+                            </Avatar>
+                          )}
                           <span>
                             <button
                               type="button"

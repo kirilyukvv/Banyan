@@ -18,14 +18,14 @@ const english: Section[] = [
     title: "What Banyan stores",
     items: [
       "Your account: your email address and, if you sign in with a password, that password in hashed form. If you sign in with Google, Banyan receives your name, email address and profile picture from Google and nothing else.",
-      "The family trees you create or are invited to: names, dates, places, notes and how people are related.",
+      "The family trees you create or are invited to: names, dates, places, notes, photos and how people are related.",
       "In your browser only: your language, theme and which tree you had open.",
     ],
   },
   {
     title: "Where it is kept",
     items: [
-      "Accounts and trees are stored in a Supabase database. The site itself is served by GitHub Pages.",
+      "Accounts and trees are stored in a Supabase database, and photos in Supabase file storage that only people with access to the tree can open. The site itself is served by GitHub Pages.",
       "When you search for a city, the letters you type are sent to the Open-Meteo geocoding service to find it.",
       "Banyan has no advertising and no analytics, and does not sell or share your data.",
     ],
@@ -49,14 +49,14 @@ const russian: Section[] = [
     title: "Что хранит Banyan",
     items: [
       "Ваш аккаунт: адрес электронной почты и, если вы входите по паролю, пароль в хешированном виде. При входе через Google Banyan получает от Google ваше имя, адрес почты и фото профиля, и ничего больше.",
-      "Семейные древа, которые вы создали или в которые вас пригласили: имена, даты, места, заметки и родственные связи.",
+      "Семейные древа, которые вы создали или в которые вас пригласили: имена, даты, места, заметки, фотографии и родственные связи.",
       "Только в вашем браузере: язык, тему и последнее открытое древо.",
     ],
   },
   {
     title: "Где это хранится",
     items: [
-      "Аккаунты и древа хранятся в базе данных Supabase. Сам сайт размещён на GitHub Pages.",
+      "Аккаунты и древа хранятся в базе данных Supabase, а фотографии — в файловом хранилище Supabase, доступном только тем, у кого есть доступ к древу. Сам сайт размещён на GitHub Pages.",
       "Когда вы ищете город, введённые буквы отправляются в службу геокодирования Open-Meteo.",
       "В Banyan нет рекламы и аналитики; ваши данные не продаются и не передаются.",
     ],

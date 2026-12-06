@@ -31,6 +31,9 @@ export type Person = {
   residence?: Place;
   living: boolean;
   notes?: string;
+  /** Where the profile picture is stored, and a temporary link to it. */
+  avatar?: string;
+  avatarUrl?: string;
 };
 
 export type ParentKind = "biological" | "adoptive" | "step";
