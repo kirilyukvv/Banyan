@@ -11,6 +11,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { WORLD_EVENTS, placeEvents } from "@/lib/events";
+import { FAMILY_COLOR_COUNT } from "@/lib/families";
 import { lifespan, maidenOf, fullName, useLocale, useT } from "@/lib/i18n";
 import type { Layout, Relations } from "@/lib/layout";
 import type { Partnership } from "@/lib/types";
@@ -28,6 +29,35 @@ const EVENT_LANE_H = 16;
 const EVENTS_KEY = "banyan.events";
 /** How much of a living person's bar fades out before today. */
 const FADE_W = 36;
+
+/** The paints of a fading bar: its fill, its fill when selected, its outline. */
+type FadePart = "soft" | "strong" | "edge" | "edge-selected";
+const fadeId = (part: FadePart, family: number | undefined) =>
+  `banyan-fade-${part}-${family ?? "none"}`;
+const FADES = [
+  undefined,
+  ...Array.from({ length: FAMILY_COLOR_COUNT }, (_, i) => i),
+].flatMap((family) => {
+  const colors: Record<FadePart, string> =
+    family === undefined
+      ? {
+          soft: "[stop-color:var(--timeline-bar)]",
+          strong: "[stop-color:var(--timeline-bar-selected)]",
+          edge: "[stop-color:var(--timeline-bar-border)]",
+          "edge-selected": "[stop-color:var(--primary)]",
+        }
+      : {
+          soft: "[stop-color:var(--family-soft)]",
+          strong: "[stop-color:var(--family-strong)]",
+          edge: "[stop-color:var(--family)]",
+          "edge-selected": "[stop-color:var(--family)]",
+        };
+  return (Object.keys(colors) as FadePart[]).map((part) => ({
+    id: fadeId(part, family),
+    family,
+    color: colors[part],
+  }));
+});
 const TICK_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200];
 
 type View = { k: number; tx: number; ty: number };
@@ -64,11 +94,11 @@ export function TimelineChart({
   const [view, setView] = useState<View>(initial);
   const [width, setWidth] = useState(1200);
   const locale = useLocale();
-  // World events are shown until the reader turns them off.
+  // World events stay hidden until the reader turns them on.
   const [showEvents, setShowEvents] = useState(
     () =>
-      typeof window === "undefined" ||
-      window.localStorage.getItem(EVENTS_KEY) !== "off",
+      typeof window !== "undefined" &&
+      window.localStorage.getItem(EVENTS_KEY) === "on",
   );
   const toggleEvents = () => {
     window.localStorage.setItem(EVENTS_KEY, showEvents ? "off" : "on");
@@ -216,32 +246,25 @@ export function TimelineChart({
         onPointerCancel={onPointerUp}
       >
         <defs>
-          {/* Fades the right end of a living person's bar: it has no end yet. */}
-          <linearGradient
-            id="banyan-fade-ramp"
-            gradientUnits="userSpaceOnUse"
-            x1={x(layout.maxYear) - FADE_W}
-            x2={x(layout.maxYear)}
-          >
-            <stop offset="0" stopColor="white" />
-            <stop offset="1" stopColor="black" />
-          </linearGradient>
-          <mask
-            id="banyan-fade"
-            maskUnits="userSpaceOnUse"
-            x="-100000"
-            y="-100000"
-            width="200000"
-            height="200000"
-          >
-            <rect
-              x="-100000"
-              y="-100000"
-              width="200000"
-              height="200000"
-              fill="url(#banyan-fade-ramp)"
-            />
-          </mask>
+          {/*
+            A living person's bar fades out before today: it has no end yet.
+            The bar is painted with a gradient rather than masked, because a
+            mask per bar made dragging slow. Every living bar ends at today,
+            so one gradient per color serves them all.
+          */}
+          {FADES.map(({ id, family, color }) => (
+            <linearGradient
+              key={id}
+              id={id}
+              data-family={family}
+              gradientUnits="userSpaceOnUse"
+              x1={x(layout.maxYear) - FADE_W}
+              x2={x(layout.maxYear)}
+            >
+              <stop offset="0" className={color} />
+              <stop offset="1" className={color} stopOpacity="0" />
+            </linearGradient>
+          ))}
           <clipPath id="banyan-body">
             <rect x="0" y={top} width="100%" height="100%" />
           </clipPath>
@@ -261,40 +284,24 @@ export function TimelineChart({
         ))}
 
         <g clipPath="url(#banyan-body)">
-          {/* World events: a band for one that lasted, a line for a moment */}
-          {placed.map(({ event, x1, x2 }) =>
-            x2 > x1 ? (
-              <rect
-                key={event.id}
-                data-event={event.id}
-                x={x1}
-                y={top}
-                width={x2 - x1}
-                height="100%"
-                className={
-                  event.kind === "hardship"
-                    ? "fill-destructive/10"
-                    : "fill-primary/10"
-                }
-              />
-            ) : (
-              <line
-                key={event.id}
-                data-event={event.id}
-                x1={x1}
-                x2={x1}
-                y1={top}
-                y2="100%"
-                className={
-                  event.kind === "hardship"
-                    ? "stroke-destructive/50"
-                    : "stroke-primary/50"
-                }
-                strokeWidth="1.5"
-                strokeDasharray="2 4"
-              />
-            ),
-          )}
+          {/* World events: a dotted line where each one begins */}
+          {placed.map(({ event, x1 }) => (
+            <line
+              key={event.id}
+              data-event={event.id}
+              x1={x1}
+              x2={x1}
+              y1={top}
+              y2="100%"
+              className={
+                event.kind === "hardship"
+                  ? "stroke-destructive/50"
+                  : "stroke-primary/50"
+              }
+              strokeWidth="1.5"
+              strokeDasharray="2 4"
+            />
+          ))}
           {/* Today */}
           <line
             x1={x(layout.maxYear)}
@@ -339,6 +346,7 @@ export function TimelineChart({
             const selected = selectedId === r.person.id;
             const estimated = r.startEstimated || r.endEstimated;
             const family = familyOf(r.person);
+            const fades = r.person.living && w > FADE_W * 1.5;
             return (
               <g
                 key={r.person.id}
@@ -362,20 +370,21 @@ export function TimelineChart({
                   height={BAR_H}
                   rx="6"
                   data-family={family}
-                  mask={
-                    r.person.living && w > FADE_W * 1.5
-                      ? "url(#banyan-fade)"
-                      : undefined
-                  }
-                  className={
-                    family === undefined
-                      ? selected
-                        ? "fill-timeline-bar-selected stroke-primary"
-                        : "fill-timeline-bar stroke-timeline-bar-border"
-                      : selected
-                        ? "fill-family-strong stroke-family"
-                        : "fill-family-soft stroke-family"
-                  }
+                  {...(fades
+                    ? {
+                        fill: `url(#${fadeId(selected ? "strong" : "soft", family)})`,
+                        stroke: `url(#${fadeId(selected ? "edge-selected" : "edge", family)})`,
+                      }
+                    : {
+                        className:
+                          family === undefined
+                            ? selected
+                              ? "fill-timeline-bar-selected stroke-primary"
+                              : "fill-timeline-bar stroke-timeline-bar-border"
+                            : selected
+                              ? "fill-family-strong stroke-family"
+                              : "fill-family-soft stroke-family",
+                      })}
                   strokeWidth={selected ? 2 : 1}
                   strokeDasharray={estimated ? "5 4" : undefined}
                 />
@@ -527,7 +536,7 @@ export function TimelineChart({
           </text>
         ))}
         {/* World event names, under the years */}
-        {placed.map(({ event, x1, lane, labelX }) =>
+        {placed.map(({ event, x1, x2, lane, labelX }) =>
           lane === undefined ? null : (
             <g key={event.id} data-event-label={event.id}>
               <line
@@ -542,6 +551,21 @@ export function TimelineChart({
                 }
                 strokeWidth="1.5"
               />
+              {x2 > x1 && (
+                // How long the event lasted, as a line under its name.
+                <line
+                  x1={x1}
+                  x2={x2}
+                  y1={AXIS_H + (lane + 1) * EVENT_LANE_H}
+                  y2={AXIS_H + (lane + 1) * EVENT_LANE_H}
+                  className={
+                    event.kind === "hardship"
+                      ? "stroke-destructive/50"
+                      : "stroke-primary/50"
+                  }
+                  strokeWidth="1.5"
+                />
+              )}
               <text
                 x={labelX}
                 y={AXIS_H + lane * EVENT_LANE_H + EVENT_LANE_H / 2}

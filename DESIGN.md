@@ -401,13 +401,13 @@ tokens plus five of its own, as `fill-*` and `stroke-*` utilities.
 | A person's bar | the family color (see Family colors); `timeline-bar`, outlined with `timeline-bar-border`, for a person with no surname |
 | The selected bar | a stronger fill and a thicker outline; `timeline-bar-selected`, outlined with `primary`, with no surname |
 | Dates estimated from relatives | the same bar with a dashed outline |
-| A living person | the bar fades out towards today: it has no end yet |
+| A living person | the bar fades out towards today: it has no end yet. Painted with a gradient, not a mask: a mask per bar made dragging slow |
 | An uncertain date (estimated or marked approximate) | a `destructive` dot on that end of the bar |
 | The line from parents to a child | `timeline-link`; `primary` when either end is selected |
 | A partnership | a double line in `timeline-partner` |
 | A partnership that ended | the same double line, dashed |
 | Today | a dashed line in `primary` |
-| A world event: a war or other hardship | a `destructive` band at 10% for one that lasted, a dotted line for a moment; the name in `destructive` under the years |
+| A world event: a war or other hardship | a dotted `destructive` line where it begins; the name in `destructive` under the years, underlined for as long as it lasted. No fill: bands hid the bars |
 | A world event: a step forward | the same in `primary` |
 | Year grid and ruler | `border`, with years in `muted-foreground` |
 
