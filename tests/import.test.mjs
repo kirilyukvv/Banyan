@@ -80,11 +80,37 @@ const ged = `0 HEAD\n0 @A@ INDI\n1 NAME John /Smith/\n1 BIRT\n2 DATE BET 1990 AN
 r = parseImport("export.txt", ged, Y);
 assert.ok(r.ok); assert.equal(r.format, "gedcom");
 assert.equal(by(r, "John").living, false);
-assert.deepEqual(by(r, "John").birth, { year: 1990, approx: true });
+assert.deepEqual(by(r, "John").birth, { year: 1990, approx: true, original: "BET 1990 AND 1995" });
 assert.equal(by(r, "John").notes, "First line\nsecond joined");
 assert.equal(r.data.parentLinks.length, 1);
 assert.equal(r.data.parentLinks[0].kind, "adoptive");
 assert.equal(r.data.partnerships.length, 0);
 assert.deepEqual(r.warnings, { badDates: 1, unknownRefs: 1, duplicateIds: 0 });
 assert.equal(r.data.people[2].surname, "Lone");
+// GEDCOM dates that say more than a date: the record is kept beside the date
+const dated = (value) => {
+  const out = parseImport("d.ged", `0 HEAD\n0 @A@ INDI\n1 NAME A /B/\n1 BIRT\n2 DATE ${value}\n0 TRLR\n`, Y);
+  return out.ok ? [out.data.people[0].birth, out.warnings.badDates] : out;
+};
+assert.deepEqual(dated("@#DJULIAN@ 12 MAR 1890"), [{ year: 1890, month: 3, day: 12, original: "@#DJULIAN@ 12 MAR 1890" }, 0]);
+assert.deepEqual(dated("BEF 1900"), [{ year: 1900, approx: true, original: "BEF 1900" }, 0]);
+assert.deepEqual(dated("FROM 1890  TO 1895"), [{ year: 1890, approx: true, original: "FROM 1890 TO 1895" }, 0]);
+assert.deepEqual(dated("INT 1890 (со слов бабушки)"), [{ year: 1890, approx: true, original: "INT 1890 (со слов бабушки)" }, 0]);
+assert.deepEqual(dated("EST 1895"), [{ year: 1895, approx: true, original: "EST 1895" }, 0]);
+// ...and plain ones, which need no record
+assert.deepEqual(dated("abt. 1895"), [{ year: 1895, approx: true }, 0]);
+assert.deepEqual(dated("@#DGREGORIAN@ 03 APR 1894"), [{ year: 1894, month: 4, day: 3 }, 0]);
+// ...and ones that cannot be read
+assert.deepEqual(dated("@#DHEBREW@ 5 TSH 5650"), [undefined, 1]);
+assert.deepEqual(dated("31 FEB 1890"), [undefined, 1]);
+assert.deepEqual(dated("@#DJULIAN@ 12 MAR 2090"), [undefined, 1]);
+// A marriage and a divorce keep their records too
+r = parseImport("m.ged", `0 HEAD\n0 @A@ INDI\n1 NAME A /B/\n0 @C@ INDI\n1 NAME C /D/\n0 @F@ FAM\n1 HUSB @A@\n1 WIFE @C@\n1 MARR\n2 DATE @#DJULIAN@ 2 FEB 1910\n1 DIV\n2 DATE AFT 1925\n0 TRLR\n`, Y);
+assert.deepEqual(r.data.partnerships[0].start, { year: 1910, month: 2, day: 2, original: "@#DJULIAN@ 2 FEB 1910" });
+assert.deepEqual(r.data.partnerships[0].end, { year: 1925, approx: true, original: "AFT 1925" });
+// JSON: a record that agrees with its date is kept, any other is dropped
+const jsonDate = (birth) => parseImport("d.json", JSON.stringify({ people: [{ id: "a", givenName: "A", birth }] }), Y).data.people[0].birth;
+assert.deepEqual(jsonDate({ year: 1890, month: 3, day: 12, original: "@#DJULIAN@ 12 MAR 1890" }), { year: 1890, month: 3, day: 12, original: "@#DJULIAN@ 12 MAR 1890" });
+assert.deepEqual(jsonDate({ year: 1891, original: "@#DJULIAN@ 12 MAR 1890" }), { year: 1891 });
+assert.deepEqual(jsonDate({ year: 1890, original: "sometime in spring" }), { year: 1890 });
 console.log("all import tests passed");

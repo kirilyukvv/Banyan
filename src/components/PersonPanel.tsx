@@ -47,7 +47,13 @@ import {
 } from "@/components/ui/tooltip";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FAMILY_COLOR_COUNT, familyKey, familyName } from "@/lib/families";
-import { displayName, fill, formatDate, fullName, useT } from "@/lib/i18n";
+import {
+  displayName,
+  fill,
+  formatDateInFull,
+  fullName,
+  useT,
+} from "@/lib/i18n";
 import type { Relations, Row } from "@/lib/layout";
 import type { PhotosApi } from "@/lib/supabase/data";
 import type { FuzzyDate, Partnership, Person } from "@/lib/types";
@@ -265,13 +271,13 @@ export function PersonPanel({
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted-foreground">{t.born}</dt>
         <dd>
-          {formatDate(p.birth, t)}
+          {formatDateInFull(p.birth, t)}
           {p.birthPlace ? `, ${p.birthPlace}` : ""}
         </dd>
         {!p.living && (
           <>
             <dt className="text-muted-foreground">{t.died}</dt>
-            <dd>{formatDate(p.death, t)}</dd>
+            <dd>{formatDateInFull(p.death, t)}</dd>
           </>
         )}
         {p.residence && (

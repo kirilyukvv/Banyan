@@ -1,4 +1,5 @@
 import { createClient } from "./client";
+import { withOriginal } from "@/lib/dates";
 import type { ImportData } from "@/lib/import";
 import type {
   FuzzyDate,
@@ -22,10 +23,15 @@ export function supabase() {
   return client;
 }
 
-type DateColumns = { date: string | null; precision: string | null };
+type DateColumns = {
+  date: string | null;
+  precision: string | null;
+  /** The date as its source records it; see `lib/dates.ts`. */
+  original: string | null;
+};
 
 function toColumns(d: FuzzyDate | undefined): DateColumns {
-  if (!d) return { date: null, precision: null };
+  if (!d) return { date: null, precision: null, original: null };
   const pad = (n: number, width = 2) => String(n).padStart(width, "0");
   const exact = Boolean(d.month && d.day);
   // An approximate date keeps as much of itself as was given.
@@ -44,21 +50,28 @@ function toColumns(d: FuzzyDate | undefined): DateColumns {
   return {
     date: `${pad(d.year, 4)}-${pad(d.month ?? 1)}-${pad(exact ? d.day! : 1)}`,
     precision,
+    original: d.original ?? null,
   };
 }
 
 function fromColumns(
   date: string | null,
   precision: string | null,
+  original: string | null,
 ): FuzzyDate | undefined {
   if (!date) return undefined;
   const [year, month, day] = date.split("-").map(Number);
-  if (precision === "about") return { year, approx: true };
-  if (precision === "about_month") return { year, month, approx: true };
-  if (precision === "about_exact") return { year, month, day, approx: true };
-  if (precision === "exact") return { year, month, day };
-  if (precision === "month") return { year, month };
-  return { year };
+  const stored = (): FuzzyDate => {
+    if (precision === "about") return { year, approx: true };
+    if (precision === "about_month") return { year, month, approx: true };
+    if (precision === "about_exact") return { year, month, day, approx: true };
+    if (precision === "exact") return { year, month, day };
+    if (precision === "month") return { year, month };
+    return { year };
+  };
+  // A record is only as good as its agreement with the date: one left behind
+  // by a later change of the date is not shown.
+  return withOriginal(stored(), original);
 }
 
 function fail(error: { message: string } | null): void {
@@ -135,8 +148,16 @@ export async function fetchTree(treeId: string): Promise<TreeData> {
       surname: r.surname,
       maidenName: r.maiden_name ?? undefined,
       gender: r.gender as Gender,
-      birth: fromColumns(r.birth_date, r.birth_precision),
-      death: fromColumns(r.death_date, r.death_precision),
+      birth: fromColumns(
+        r.birth_date,
+        r.birth_precision,
+        r.birth_date_original ?? null,
+      ),
+      death: fromColumns(
+        r.death_date,
+        r.death_precision,
+        r.death_date_original ?? null,
+      ),
       birthPlace: r.birth_place ?? undefined,
       residence:
         r.residence_place !== null &&
@@ -162,9 +183,17 @@ export async function fetchTree(treeId: string): Promise<TreeData> {
       a: r.person_a,
       b: r.person_b,
       kind: r.kind,
-      start: fromColumns(r.start_date, r.start_precision),
+      start: fromColumns(
+        r.start_date,
+        r.start_precision,
+        r.start_date_original ?? null,
+      ),
       ended: Boolean(r.ended) || r.end_date !== null,
-      end: fromColumns(r.end_date, r.end_precision),
+      end: fromColumns(
+        r.end_date,
+        r.end_precision,
+        r.end_date_original ?? null,
+      ),
     })),
   };
 }
@@ -181,12 +210,14 @@ function personColumns(p: PersonDraft) {
     gender: p.gender,
     birth_date: birth.date,
     birth_precision: birth.precision,
+    birth_date_original: birth.original,
     birth_place: text(p.birthPlace),
     residence_place: p.residence?.name ?? null,
     residence_lat: p.residence?.lat ?? null,
     residence_lng: p.residence?.lng ?? null,
     death_date: death.date,
     death_precision: death.precision,
+    death_date_original: death.original,
     is_living: p.living,
     notes: text(p.notes),
   };
@@ -255,6 +286,7 @@ export async function addPartnership(
     person_b: b,
     start_date: date.date,
     start_precision: date.precision,
+    start_date_original: date.original,
   });
   fail(error);
 }
@@ -268,7 +300,12 @@ export async function setPartnershipEnded(
   const date = toColumns(ended ? end : undefined);
   const { error } = await supabase()
     .from("partnerships")
-    .update({ ended, end_date: date.date, end_precision: date.precision })
+    .update({
+      ended,
+      end_date: date.date,
+      end_precision: date.precision,
+      end_date_original: date.original,
+    })
     .eq("id", id);
   fail(error);
 }
@@ -326,9 +363,11 @@ export async function importTree(treeId: string, data: ImportData) {
         kind: p.kind,
         start_date: start.date,
         start_precision: start.precision,
+        start_date_original: start.original,
         ended: Boolean(p.ended) || end.date !== null,
         end_date: end.date,
         end_precision: end.precision,
+        end_date_original: end.original,
       };
     });
     for (const part of chunks(partnerships, 500)) {

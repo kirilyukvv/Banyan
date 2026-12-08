@@ -72,7 +72,8 @@ const seeds: Seed[] = [
     surname: l("Orlova", "Орлова"),
     maidenName: l("Belova", "Белова"),
     gender: "female",
-    birth: { year: 1899 },
+    // Recorded in the Julian calendar, as a parish register of 1899 would.
+    birth: { year: 1899, month: 4, day: 3, original: "@#DJULIAN@ 3 APR 1899" },
     death: { year: 1978 },
     living: false,
   },

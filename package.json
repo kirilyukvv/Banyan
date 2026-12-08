@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --no-warnings tests/import.test.mjs && node --experimental-strip-types --no-warnings tests/names.test.mjs && node --experimental-strip-types --no-warnings tests/export.test.mjs && node --experimental-strip-types --no-warnings tests/families.test.mjs && node --experimental-strip-types --no-warnings tests/checks.test.mjs && node --experimental-strip-types --no-warnings tests/events.test.mjs && node --experimental-strip-types --no-warnings tests/layout.test.mjs && node --experimental-strip-types --no-warnings tests/image.test.mjs"
+    "test": "node --experimental-strip-types --no-warnings tests/dates.test.mjs && node --experimental-strip-types --no-warnings tests/import.test.mjs && node --experimental-strip-types --no-warnings tests/names.test.mjs && node --experimental-strip-types --no-warnings tests/export.test.mjs && node --experimental-strip-types --no-warnings tests/families.test.mjs && node --experimental-strip-types --no-warnings tests/checks.test.mjs && node --experimental-strip-types --no-warnings tests/events.test.mjs && node --experimental-strip-types --no-warnings tests/layout.test.mjs && node --experimental-strip-types --no-warnings tests/image.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

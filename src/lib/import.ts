@@ -1,9 +1,10 @@
+import { dateOfRecord, parseDateRecord, withOriginal } from "./dates.ts";
 import type { FuzzyDate, Gender, ParentKind, Place } from "./types";
 
 /**
  * Reading a family tree from a file: GEDCOM, CSV or Banyan's own JSON.
  * The formats are described for people in docs/IMPORT.md; keep the two in step.
- * This file has no dependencies so that it can be tested on its own.
+ * This file depends only on `dates.ts`, so that it can be tested on its own.
  */
 
 export type ImportPerson = {
@@ -65,6 +66,8 @@ export type ImportResult =
   | { ok: false; error: ImportError };
 
 export const MAX_IMPORT_PEOPLE = 5000;
+/** A longer date record is cut. The database column has the same limit. */
+const MAX_DATE_RECORD = 255;
 const OLDEST_LIVING_AGE = 110;
 
 /** A person as read from a file, before ids and dates have been checked. */
@@ -145,13 +148,17 @@ export function parseDateText(
   if (typeof value === "object") {
     const d = value as Record<string, unknown>;
     if (typeof d.year !== "number") return null;
-    return validDate(
+    const date = validDate(
       d.year,
       typeof d.month === "number" ? d.month : undefined,
       typeof d.day === "number" ? d.day : undefined,
       Boolean(d.approx),
       currentYear,
     );
+    // An export keeps the date as its source recorded it.
+    return date && typeof d.original === "string"
+      ? withOriginal(date, d.original.slice(0, MAX_DATE_RECORD))
+      : date;
   }
   let text = String(value).trim();
   if (!text) return undefined;
@@ -181,46 +188,22 @@ export function parseDateText(
   return null;
 }
 
-const GEDCOM_MONTHS = [
-  "JAN",
-  "FEB",
-  "MAR",
-  "APR",
-  "MAY",
-  "JUN",
-  "JUL",
-  "AUG",
-  "SEP",
-  "OCT",
-  "NOV",
-  "DEC",
-];
-
-/** Reads a GEDCOM date such as "14 MAR 1922", "ABT 1895" or "BET 1890 AND 1895". */
+/**
+ * Reads a GEDCOM date such as "14 MAR 1922", "ABT 1895", "BET 1890 AND 1895"
+ * or "@#DJULIAN@ 12 MAR 1890". A range or a qualified date becomes its first
+ * date, approximate; what else the record says is kept as `original`.
+ */
 function parseGedcomDate(
   value: string,
   currentYear: number,
 ): FuzzyDate | null | undefined {
-  let text = value.trim().toUpperCase();
+  const text = value.trim();
   if (!text) return undefined;
-  // A range or a qualified date is kept as an approximate year.
-  const approx = /^(ABT|EST|CAL|BEF|AFT|BET|FROM|TO|INT)\b/.test(text);
-  text = text
-    .replace(/^(ABT|EST|CAL|BEF|AFT|BET|FROM|TO|INT)\.?\s+/, "")
-    .replace(/\s+(AND|TO)\s+.*$/, "")
-    .replace(/\s*\(.*\)$/, "")
-    .trim();
-  const m = /^(?:(?:(\d{1,2})\s+)?([A-Z]{3})\.?\s+)?(\d{3,4})$/.exec(text);
-  if (!m) return null;
-  const month = m[2] ? GEDCOM_MONTHS.indexOf(m[2]) + 1 : undefined;
-  if (month === 0) return null;
-  return validDate(
-    Number(m[3]),
-    month,
-    m[1] ? Number(m[1]) : undefined,
-    approx,
-    currentYear,
-  );
+  const record = parseDateRecord(text);
+  if (!record) return null;
+  const date = dateOfRecord(record);
+  if (date.year < 1000 || date.year > currentYear) return null;
+  return withOriginal(date, text.slice(0, MAX_DATE_RECORD));
 }
 
 function parseGender(value: unknown): Gender {

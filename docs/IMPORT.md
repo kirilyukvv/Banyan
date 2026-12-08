@@ -122,7 +122,7 @@ again, into the same account or another one.
 | `people[].id` | text | The person's id in this file. |
 | `people[].givenName`, `patronymic`, `surname`, `maidenName` | text | Names. All optional. |
 | `people[].gender` | text | `female`, `male`, `other` or `unknown`. |
-| `people[].birth`, `death` | text | A date in one of the forms above. An object such as `{ "year": 1922, "month": 3, "day": 14, "approx": false }` works too. |
+| `people[].birth`, `death` | text | A date in one of the forms above. An object such as `{ "year": 1922, "month": 3, "day": 14, "approx": false }` works too. The object may carry `"original"`: the date as its source records it, in GEDCOM's wording (see [GEDCOM](#gedcom)), for example `{ "year": 1890, "month": 3, "day": 12, "original": "@#DJULIAN@ 12 MAR 1890" }`. An export writes it, so that nothing is lost on the way back; a record that does not agree with the date beside it is ignored. |
 | `people[].birthPlace`, `notes` | text | Optional. |
 | `people[].residence` | object | Optional city of residence: `{ "name": "Almaty, Kazakhstan", "lat": 43.25, "lng": 76.93 }`. |
 | `people[].living` | true or false | Optional; left out, Banyan decides by the rule above. |
@@ -130,7 +130,7 @@ again, into the same account or another one.
 | `parents[].kind` | text | `biological` (the default), `adoptive` or `step`. |
 | `partnerships[].a`, `b` | text | Ids of the two partners. |
 | `partnerships[].kind` | text | `married` (the default) or `partners`. |
-| `partnerships[].start`, `end` | text | Optional dates. |
+| `partnerships[].start`, `end` | text | Optional dates, in the same forms as a birth date. |
 | `partnerships[].ended` | true/false | `true` for a divorce or separation. A partnership with an `end` date counts as ended too. |
 
 ## GEDCOM
@@ -154,8 +154,29 @@ written for versions 5.5 and 5.5.1. Banyan takes these parts of the file and ign
 | `FAMC` with `PEDI adopted` or `foster` | The child's links to that family are adoptive. |
 
 GEDCOM dates such as `14 MAR 1922`, `MAR 1922` and `1922` are read as they
-are. A qualified date or a range (`ABT 1895`, `BEF 1900`, `BET 1890 AND 1895`)
-becomes an approximate year, taking the first year of a range.
+are, and `ABT 1895` as an approximate date.
+
+A date that says more keeps its record. Banyan stores the first date of the
+record for the timeline, approximate unless the record gives exactly one date,
+and beside it the record as the file has it. The person card and the People
+table write it out in words:
+
+| GEDCOM | Date on the timeline | Shown as |
+| --- | --- | --- |
+| `@#DJULIAN@ 12 MAR 1890` | 12.03.1890 | 12.03.1890 O.S. (24.03.1890 New Style) |
+| `BET 1890 AND 1895` | about 1890 | between 1890 and 1895 |
+| `BEF 1900`, `AFT 1900` | about 1900 | before 1900, after 1900 |
+| `FROM 1890 TO 1895` | about 1890 | from 1890 to 1895 |
+| `EST 1895`, `CAL 1895` | about 1895 | about 1895 |
+| `INT 1890 (as told)` | about 1890 | about 1890 (as told) |
+
+A date in the Julian calendar (Old Style) keeps its numbers: Banyan does not
+move it to the Gregorian calendar, it only shows the New Style day beside it.
+GEDCOM 7's spelling, `JULIAN 12 MAR 1890`, is read the same way. Changing such
+a date in the form to something its record does not say drops the record.
+
+A date in another calendar (`@#DHEBREW@`, `@#DFRENCH R@`) and a date that is
+only a phrase are left empty and counted in the dialog.
 
 Not imported: photos and other media, sources and citations, events other than
 birth, death, marriage and divorce, and places other than the birth place.
