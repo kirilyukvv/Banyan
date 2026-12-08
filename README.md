@@ -35,6 +35,11 @@ only people with access to the tree can read. An export does not include them.
 A date can be marked approximate whether it is a year, a month or a full date.
 In the date field, zeros stand for an unknown day or month: `00.00.1950`.
 
+A date imported from GEDCOM keeps what its source says beyond the date itself:
+the Julian calendar (Old Style), "before", "after", a range. The card shows it
+in words, such as "12.03.1890 O.S. (24.03.1890 New Style)" or "between 1890
+and 1895", and an export gives the record back unchanged.
+
 Not built yet: change history.
 
 ## Run locally
@@ -73,6 +78,7 @@ Add a component with `npx shadcn@latest add <name>`.
 ## Layout
 
 - `src/lib/types.ts`: people, parent links and partnerships.
+- `src/lib/dates.ts`: a date as its source records it (Old Style, "before", a range), kept beside the date and written out in words.
 - `src/components/ShareDialog.tsx`, `src/lib/invite.ts`: sharing a tree. The owner makes an invite link (view or edit, valid 14 days); whoever opens it and signs in joins the tree.
 - `src/lib/events.ts`: the world events drawn behind the timeline; add or remove them there.
 - `src/lib/checks.ts`: the mistakes, gaps and suggestions listed on the People tab.

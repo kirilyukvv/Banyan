@@ -6,6 +6,11 @@ export type FuzzyDate = {
   month?: number;
   day?: number;
   approx?: boolean;
+  /**
+   * The date as its source records it, when that says more than the fields
+   * above can: "@#DJULIAN@ 12 MAR 1890", "BET 1890 AND 1895". See `lib/dates.ts`.
+   */
+  original?: string;
 };
 
 /** A place on the map: the name shown and where it is. */

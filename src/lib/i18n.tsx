@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { describeDate, describeDateInFull } from "./dates";
 import type { FuzzyDate, Locale, Person } from "./types";
 
 const en = {
@@ -57,6 +58,14 @@ const en = {
   notes: "Notes",
   unknown: "unknown",
   about: "about",
+  dateOldStyle: "{date} O.S.",
+  dateNewStyle: "{date} New Style",
+  dateBefore: "before {date}",
+  dateAfter: "after {date}",
+  dateBetween: "between {from} and {to}",
+  dateFrom: "from {date}",
+  dateUntil: "until {date}",
+  dateFromUntil: "from {from} to {to}",
   estimated: "Position on the timeline is estimated from relatives.",
   close: "Close",
   worldEvents: "World events",
@@ -157,6 +166,8 @@ const en = {
   year: "Year",
   dateHint:
     "Day, month and year. The month and year (04.1962) or the year alone (1962) are enough.",
+  dateSource:
+    "The source says “{date}”. A new date replaces this record.",
   datePlaceholder: "DD.MM.YYYY",
   pickDate: "Open the calendar",
   approximate: "The date is approximate",
@@ -329,6 +340,15 @@ const ru: typeof en = {
   notes: "Заметки",
   unknown: "неизвестно",
   about: "около",
+  // The space inside the abbreviation does not break across lines.
+  dateOldStyle: "{date} ст.\u00a0ст.",
+  dateNewStyle: "{date} по новому стилю",
+  dateBefore: "до {date}",
+  dateAfter: "после {date}",
+  dateBetween: "между {from} и {to}",
+  dateFrom: "с {date}",
+  dateUntil: "по {date}",
+  dateFromUntil: "с {from} по {to}",
   estimated: "Положение на шкале времени оценено по родственникам.",
   close: "Закрыть",
   worldEvents: "Мировые события",
@@ -432,6 +452,8 @@ const ru: typeof en = {
   year: "Год",
   dateHint:
     "День, месяц и год. Достаточно месяца и года (04.1962) или одного года (1962).",
+  dateSource:
+    "В источнике записано «{date}». Новая дата заменит эту запись.",
   datePlaceholder: "ДД.ММ.ГГГГ",
   pickDate: "Открыть календарь",
   approximate: "Дата приблизительная",
@@ -646,13 +668,14 @@ export function fullName(p: Person): string {
   return [p.givenName, p.patronymic, p.surname].filter(Boolean).join(" ");
 }
 
+/** A date for a list or a table: "about 1895", "12.03.1890 O.S.". */
 export function formatDate(d: FuzzyDate | undefined, t: Dict): string {
-  if (!d) return t.unknown;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  let text = String(d.year);
-  if (d.month && d.day) text = `${pad(d.day)}.${pad(d.month)}.${d.year}`;
-  else if (d.month) text = `${pad(d.month)}.${d.year}`;
-  return d.approx ? `${t.about} ${text}` : text;
+  return describeDate(d, t);
+}
+
+/** A date for the person card: an Old Style day also gets its New Style one. */
+export function formatDateInFull(d: FuzzyDate | undefined, t: Dict): string {
+  return describeDateInFull(d, t);
 }
 
 export function lifespan(p: Person): string {

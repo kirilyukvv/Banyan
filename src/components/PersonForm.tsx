@@ -58,10 +58,12 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Textarea } from "@/components/ui/textarea";
+import { withOriginal } from "@/lib/dates";
 import {
   type Dict,
   displayName,
   fill,
+  formatDate,
   lifespan,
   useLocale,
   useT,
@@ -273,11 +275,14 @@ function DateFields({
   value,
   onChange,
   error,
+  source,
 }: {
   label: string;
   value: DateText;
   onChange: (next: DateText) => void;
   error?: string;
+  /** What the source says about this date, while the date still matches it. */
+  source?: string;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -364,7 +369,9 @@ function DateFields({
       {error ? (
         <FieldError>{error}</FieldError>
       ) : (
-        <FieldDescription>{t.dateHint}</FieldDescription>
+        <FieldDescription>
+          {source ? fill(t.dateSource, { date: source }) : t.dateHint}
+        </FieldDescription>
       )}
     </Field>
   );
@@ -437,6 +444,15 @@ function FormBody({
   const [startYear, setStartYear] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+
+  // A date read from a source keeps the source's record until the date is
+  // changed to something the record does not say.
+  const fromSource = (typed: DateText, saved: FuzzyDate | undefined) => {
+    const date = parseDate(typed, t).date;
+    return date && withOriginal(date, saved?.original);
+  };
+  const sourceOf = (typed: DateText, saved: FuzzyDate | undefined) =>
+    fromSource(typed, saved)?.original ? formatDate(saved, t) : undefined;
 
   const existing = who !== NEW;
   const byId = new Map(people.map((p) => [p.id, p]));
@@ -520,11 +536,11 @@ function FormBody({
         surname,
         maidenName,
         gender,
-        birth: b.date,
+        birth: b.date && fromSource(birth, editing?.birth),
         birthPlace,
         residence,
         living,
-        death: d.date,
+        death: d.date && fromSource(death, editing?.death),
         notes,
       };
     }
@@ -659,6 +675,7 @@ function FormBody({
                 value={birth}
                 onChange={setBirth}
                 error={errors.birth}
+                source={sourceOf(birth, editing?.birth)}
               />
               <Field orientation="horizontal">
                 <Switch
@@ -674,6 +691,7 @@ function FormBody({
                   value={death}
                   onChange={setDeath}
                   error={errors.death}
+                  source={sourceOf(death, editing?.death)}
                 />
               )}
               {text("place", t.birthPlace, birthPlace, setBirthPlace)}
