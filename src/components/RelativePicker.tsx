@@ -43,7 +43,8 @@ export function RelativePicker({
     [people],
   );
   const label = (v: string) => {
-    if (v === newValue) return t.newPersonOption;
+    // A new person leaves the field empty, with its name as the placeholder.
+    if (v === newValue) return "";
     const p = byId.get(v);
     return p ? fullName(p) || t.unnamed : "";
   };
@@ -68,7 +69,7 @@ export function RelativePicker({
     >
       <ComboboxInput
         id={id}
-        placeholder={t.findPerson}
+        placeholder={t.newPersonOption}
         className="w-full"
         // A click into the field selects the name, so typing replaces it.
         onFocus={(e) => e.currentTarget.select()}
