@@ -108,4 +108,27 @@ const twice = {
 const row3 = rowsOf(twice);
 assert.ok(Math.abs(row3.a - row3.w1) <= 2 && Math.abs(row3.a - row3.w2) <= 2);
 assert.ok(row3.f2 < row3.w2);
+// A hypothesis parent link does not date the child
+{
+  const t = {
+    people: [person("dad", 1900), { ...person("kid", 0), birth: undefined }],
+    parentLinks: [link("kid", "dad")],
+    partnerships: [],
+    assertions: [
+      {
+        id: "h",
+        subject: { link: { childId: "kid", parentId: "dad" } },
+        field: "link",
+        value: null,
+        status: "hypothesis",
+        accepted: true,
+        sources: [],
+      },
+    ],
+  };
+  const withHyp = layoutTimeline(t, 2026).byId.get("kid");
+  const without = layoutTimeline({ ...t, assertions: [] }, 2026).byId.get("kid");
+  assert.equal(without.start, 1925);
+  assert.notEqual(withHyp.start, 1925);
+}
 console.log("all layout tests passed");

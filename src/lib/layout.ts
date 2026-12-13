@@ -1,3 +1,8 @@
+import {
+  isHypothesisLink,
+  isHypothesisPartnership,
+  linkKey,
+} from "./reliability.ts";
 import type { Person, TreeData } from "./types";
 
 export type Row = {
@@ -15,6 +20,14 @@ export type Relations = {
   parents: Map<string, string[]>;
   children: Map<string, string[]>;
   partners: Map<string, string[]>;
+  /**
+   * Parent links accepted as hypotheses, as `linkKey(childId, parentId)`.
+   * They are left out of the maps above, so they neither move estimated years
+   * nor count in the checks; the timeline draws them from `tree.parentLinks`.
+   */
+  hypothesisLinks: Set<string>;
+  /** Ids of partnerships accepted as hypotheses; left out of `partners`. */
+  hypothesisPartnerships: Set<string>;
 };
 
 export type Layout = {
@@ -38,17 +51,33 @@ export function buildRelations(tree: TreeData): Relations {
   const parents = new Map<string, string[]>();
   const children = new Map<string, string[]>();
   const partners = new Map<string, string[]>();
+  const hypothesisLinks = new Set<string>();
+  const hypothesisPartnerships = new Set<string>();
   for (const link of tree.parentLinks) {
     if (!ids.has(link.childId) || !ids.has(link.parentId)) continue;
+    if (isHypothesisLink(tree, link)) {
+      hypothesisLinks.add(linkKey(link.childId, link.parentId));
+      continue;
+    }
     push(parents, link.childId, link.parentId);
     push(children, link.parentId, link.childId);
   }
   for (const p of tree.partnerships) {
     if (!ids.has(p.a) || !ids.has(p.b)) continue;
+    if (isHypothesisPartnership(tree, p.id)) {
+      hypothesisPartnerships.add(p.id);
+      continue;
+    }
     push(partners, p.a, p.b);
     push(partners, p.b, p.a);
   }
-  return { parents, children, partners };
+  return {
+    parents,
+    children,
+    partners,
+    hypothesisLinks,
+    hypothesisPartnerships,
+  };
 }
 
 /** Birth years, with missing ones inferred from children, parents or partners. */

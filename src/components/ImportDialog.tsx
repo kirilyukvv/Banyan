@@ -1,231 +1,428 @@
 "use client";
 
-import { CircleAlertIcon, DownloadIcon, TriangleAlertIcon } from "lucide-react";
-import { useId, useState } from "react";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  XIcon,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CheckStep } from "./import/CheckStep";
+import { DecideStep } from "./import/DecideStep";
+import { counterList, useImportText } from "./import/format";
+import { MatchingStep } from "./import/MatchingStep";
+import { PreviewStep } from "./import/PreviewStep";
+import { DownloadReportButton, ReportView } from "./import/ReportView";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
-  DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { fill, useT } from "@/lib/i18n";
+import { fill } from "@/lib/i18n";
+import { decodeText } from "@/lib/import";
 import {
-  decodeText,
-  type ImportData,
-  type ImportResult,
-  MAX_IMPORT_PEOPLE,
-  parseImport,
-} from "@/lib/import";
+  blockers,
+  buildPreview,
+  canApply,
+  type Change,
+  matchPeople,
+  pendingMatches,
+  toApplyPayload,
+  type Decisions,
+  type MatchChoices,
+} from "@/lib/import-merge";
+import {
+  reportExtras,
+  reportOfPreview,
+  type ReportData,
+} from "@/lib/import-report";
+import { readImportFile } from "@/lib/research-import";
+import type { ImportPackage, PackageError } from "@/lib/research-import";
+import {
+  applyImport,
+  type ApplyPackage,
+  type ApplyResult,
+  type ImportDecision,
+} from "@/lib/supabase/data";
+import type { Place, TreeData } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
-const CSV_COLUMNS =
-  "id, given_name, patronymic, surname, maiden_name, gender, birth, birth_place, death, living, notes, father_id, mother_id, partner_ids";
+type Step = 1 | 2 | 3 | 4 | 5;
 
-const samples = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/samples/banyan-sample`;
+/** Lets the page paint (a spinner, a message) before heavy work starts. */
+const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-function SampleLink({ extension }: { extension: string }) {
-  const t = useT();
-  return (
-    <a
-      href={`${samples}.${extension}`}
-      download
-      className={buttonVariants({
-        variant: "link",
-        size: "sm",
-        className: "h-auto self-start p-0",
-      })}
-    >
-      <DownloadIcon data-icon="inline-start" />
-      {t.importSample} (.{extension})
-    </a>
-  );
-}
-
-/** The body is mounted afresh each time the dialog opens, so it starts clean. */
-function ImportBody({
-  treeName,
-  onImport,
-  onClose,
-}: {
-  treeName: string;
-  onImport: (data: ImportData) => Promise<boolean>;
-  onClose: () => void;
-}) {
-  const t = useT();
-  const id = useId();
-  const [result, setResult] = useState<ImportResult | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const read = async (file: File | undefined) => {
-    setResult(null);
-    if (!file) return;
-    try {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      setResult(
-        parseImport(file.name, decodeText(bytes), new Date().getFullYear()),
-      );
-    } catch {
-      setResult({ ok: false, error: "unreadable" });
-    }
-  };
-
-  const errorText = {
-    empty: t.importErrorEmpty,
-    unreadable: t.importErrorUnreadable,
-    noHeader: t.importErrorNoHeader,
-    noPeople: t.importErrorNoPeople,
-    tooMany: fill(t.importErrorTooMany, { n: String(MAX_IMPORT_PEOPLE) }),
-  };
-  const warnings = result?.ok
-    ? [
-        [t.importWarnBadDates, result.warnings.badDates] as const,
-        [t.importWarnUnknownRefs, result.warnings.unknownRefs] as const,
-        [t.importWarnDuplicateIds, result.warnings.duplicateIds] as const,
-      ].filter(([, n]) => n > 0)
-    : [];
-
+function Stepper({ step }: { step: Step }) {
+  const { t } = useImportText();
+  const names = [
+    t.impStepCheck,
+    t.impStepMatch,
+    t.impStepPreview,
+    t.impStepDecide,
+    t.impStepApply,
+  ];
   return (
     <>
-      <DialogHeader>
-        <DialogTitle>{t.importData}</DialogTitle>
-        <DialogDescription>
-          {fill(t.importIntro, { tree: treeName })}
-        </DialogDescription>
-      </DialogHeader>
-
-      <Field>
-        <FieldLabel htmlFor={id}>{t.importChoose}</FieldLabel>
-        <Input
-          id={id}
-          type="file"
-          accept=".ged,.gedcom,.csv,.json,.txt"
-          onChange={(e) => void read(e.target.files?.[0])}
-        />
-      </Field>
-
-      {result && !result.ok && (
-        <Alert variant="destructive">
-          <CircleAlertIcon />
-          <AlertTitle>{t.importFailed}</AlertTitle>
-          <AlertDescription>{errorText[result.error]}</AlertDescription>
-        </Alert>
-      )}
-
-      {result?.ok ? (
-        <div className="flex flex-col gap-3">
-          <section>
-            <h3 className="mb-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              {t.importFound}
-            </h3>
-            <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 rounded-lg border p-3 tabular-nums">
-              <dt>{t.importPeople}</dt>
-              <dd>{result.data.people.length}</dd>
-              <dt>{t.importParentLinks}</dt>
-              <dd>{result.data.parentLinks.length}</dd>
-              <dt>{t.importPartnerships}</dt>
-              <dd>{result.data.partnerships.length}</dd>
-            </dl>
-          </section>
-          {warnings.length > 0 && (
-            <Alert role="note">
-              <TriangleAlertIcon />
-              <AlertDescription>
-                <ul className="flex flex-col gap-1">
-                  {warnings.map(([text, n]) => (
-                    <li key={text}>{fill(text, { n: String(n) })}</li>
-                  ))}
-                </ul>
-              </AlertDescription>
-            </Alert>
-          )}
-        </div>
-      ) : (
-        <section>
-          <h3 className="mb-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            {t.importFormats}
-          </h3>
-          <Tabs defaultValue="gedcom">
-            <TabsList>
-              <TabsTrigger value="gedcom">GEDCOM</TabsTrigger>
-              <TabsTrigger value="csv">CSV</TabsTrigger>
-              <TabsTrigger value="json">JSON</TabsTrigger>
-            </TabsList>
-            <TabsContent value="gedcom" className="flex flex-col gap-2">
-              <p className="text-muted-foreground">{t.importGedcom}</p>
-              <SampleLink extension="ged" />
-            </TabsContent>
-            <TabsContent value="csv" className="flex flex-col gap-2">
-              <p className="text-muted-foreground">{t.importCsv}</p>
-              <p>
-                <span className="font-medium">{t.importColumns}: </span>
-                <span className="font-mono text-xs break-words">
-                  {CSV_COLUMNS}
-                </span>
-              </p>
-              <SampleLink extension="csv" />
-            </TabsContent>
-            <TabsContent value="json" className="flex flex-col gap-2">
-              <p className="text-muted-foreground">{t.importJson}</p>
-              <SampleLink extension="json" />
-            </TabsContent>
-          </Tabs>
-        </section>
-      )}
-
-      <DialogFooter>
-        <DialogClose render={<Button variant="outline" />}>
-          {t.cancel}
-        </DialogClose>
-        <Button
-          disabled={!result?.ok || busy}
-          onClick={async () => {
-            if (!result?.ok) return;
-            setBusy(true);
-            const ok = await onImport(result.data);
-            setBusy(false);
-            if (ok) onClose();
-          }}
-        >
-          {busy && <Spinner data-icon="inline-start" />}
-          {busy
-            ? t.importing
-            : result?.ok
-              ? fill(t.importRun, { n: String(result.data.people.length) })
-              : t.importData}
-        </Button>
-      </DialogFooter>
+      <p className="text-sm font-medium sm:hidden" aria-live="polite">
+        {fill(t.impStepOf, { n: String(step), name: names[step - 1] })}
+      </p>
+      <ol className="hidden items-center gap-1 text-sm sm:flex">
+        {names.map((name, i) => {
+          const n = i + 1;
+          const current = n === step;
+          return (
+            <li
+              key={name}
+              aria-current={current ? "step" : undefined}
+              className={cn(
+                "flex items-center gap-1.5 rounded-4xl px-2 py-0.5",
+                current
+                  ? "bg-secondary font-medium text-secondary-foreground"
+                  : "text-muted-foreground",
+              )}
+            >
+              <span className="tabular-nums">{n}</span>
+              {name}
+            </li>
+          );
+        })}
+      </ol>
     </>
   );
 }
 
+/** The body is mounted afresh each time the import opens, so it starts clean. */
+function ImportFlow({
+  treeId,
+  treeName,
+  tree,
+  onApplied,
+  onClose,
+  onBusy,
+}: {
+  treeId: string;
+  treeName: string;
+  tree: TreeData;
+  onApplied: () => void | Promise<void>;
+  onClose: () => void;
+  onBusy: (busy: boolean) => void;
+}) {
+  const x = useImportText();
+  const t = x.t;
+  // The tree as it was when the import opened: the comparison does not move
+  // under the person, even when the tree is reloaded after the apply.
+  const [snapshot] = useState(tree);
+
+  const [step, setStep] = useState<Step>(1);
+  const [reading, setReading] = useState(false);
+  const [fileName, setFileName] = useState<string>();
+  const [pkg, setPkg] = useState<ImportPackage>();
+  const [error, setError] = useState<PackageError>();
+  const [choices, setChoices] = useState<MatchChoices>({});
+  const [decisions, setDecisions] = useState<Decisions>({});
+  const [applying, setApplying] = useState(false);
+  const [applyError, setApplyError] = useState<string>();
+  const [done, setDone] = useState<{
+    report: ReportData;
+    result: ApplyResult;
+  }>();
+  const main = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    main.current?.scrollTo({ top: 0 });
+    main.current?.focus({ preventScroll: true });
+  }, [step]);
+
+  const matches = useMemo(
+    () => (pkg ? matchPeople(pkg, snapshot, choices) : []),
+    [pkg, snapshot, choices],
+  );
+  const preview = useMemo(
+    () =>
+      pkg && step >= 3 && !done
+        ? buildPreview(pkg, snapshot, matches, decisions)
+        : null,
+    [pkg, snapshot, matches, decisions, step, done],
+  );
+  const pending = pendingMatches(matches).length;
+
+  const readFile = async (file: File | undefined) => {
+    setPkg(undefined);
+    setError(undefined);
+    setChoices({});
+    setDecisions({});
+    setFileName(file?.name);
+    if (!file) return;
+    setReading(true);
+    await tick();
+    try {
+      const text = decodeText(new Uint8Array(await file.arrayBuffer()));
+      await tick();
+      const result = readImportFile(file.name, text, {
+        openTreeId: treeId,
+        openTreePeople: snapshot.people.map((p) => ({
+          id: p.id,
+          living: p.living,
+        })),
+      });
+      if (result.ok) setPkg(result.package);
+      else setError(result.error);
+    } catch {
+      setError("unreadable");
+    }
+    setReading(false);
+  };
+
+  const apply = async () => {
+    if (!pkg || !preview || !canApply(preview)) return;
+    setApplying(true);
+    onBusy(true);
+    setApplyError(undefined);
+    try {
+      const text = (c: Change, side: "tree" | "pkg") =>
+        x.side(side === "tree" ? c.tree : c.pkg) || undefined;
+      const payload = toApplyPayload(
+        pkg,
+        preview,
+        decisions,
+        reportExtras(preview, text),
+      );
+      const result = await applyImport(
+        treeId,
+        payload.package as ApplyPackage,
+        payload.decisions as ImportDecision[],
+      );
+      const report = reportOfPreview(
+        preview,
+        {
+          format: pkg.format,
+          fileName: pkg.fileName,
+          caseTitle: pkg.case?.title,
+          createdAt: new Date().toISOString(),
+        },
+        text,
+      );
+      setDone({ report, result });
+      setStep(5);
+      try {
+        await onApplied();
+      } catch {
+        // The import is written; the tree reloads on the next visit.
+      }
+    } catch (e) {
+      setApplyError((e as Error).message);
+    } finally {
+      setApplying(false);
+      onBusy(false);
+    }
+  };
+
+  const open = preview ? blockers(preview).undecided : 0;
+  const canContinue =
+    step === 1
+      ? Boolean(pkg) && !reading
+      : step === 2
+        ? pending === 0
+        : step === 3
+          ? Boolean(preview) && !preview!.noChanges
+          : false;
+
+  let footerNote = "";
+  if (step === 2 && pending > 0) {
+    footerNote = fill(t.impMatchPending, { n: String(pending) });
+  } else if (step === 4 && open > 0) {
+    footerNote = fill(t.impLeftToDecide, { n: String(open) });
+  }
+
+  return (
+    <>
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-2">
+        <DialogTitle className="font-heading text-base font-semibold">
+          {fill(t.impTitle, { tree: treeName })}
+        </DialogTitle>
+        <div className="min-w-0 flex-1">
+          <Stepper step={step} />
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t.impClose}
+          disabled={applying}
+          onClick={onClose}
+        >
+          <XIcon />
+        </Button>
+      </header>
+      <DialogDescription className="sr-only">
+        {t.impCloseNote}
+      </DialogDescription>
+
+      <div
+        ref={main}
+        tabIndex={-1}
+        className="min-h-0 flex-1 overflow-y-auto p-4 outline-none"
+      >
+        {step === 1 && (
+          <CheckStep
+            treeName={treeName}
+            reading={reading}
+            fileName={fileName}
+            error={error}
+            pkg={pkg}
+            onFile={(f) => void readFile(f)}
+          />
+        )}
+        {step === 2 && pkg && (
+          <MatchingStep
+            matches={matches}
+            tree={snapshot}
+            choices={choices}
+            onChoices={setChoices}
+          />
+        )}
+        {step === 3 && preview && (
+          <PreviewStep
+            preview={preview}
+            places={decisions.places ?? {}}
+            onPlace={(ref: string, place: Place | undefined) => {
+              const places = { ...decisions.places };
+              if (place) places[ref] = place;
+              else delete places[ref];
+              setDecisions({ ...decisions, places });
+            }}
+          />
+        )}
+        {step === 4 && preview && (
+          <div className="flex flex-col gap-4">
+            {applyError && (
+              <Alert variant="destructive" className="mx-auto max-w-4xl">
+                <CircleAlertIcon />
+                <AlertTitle>{t.impApplyFailed}</AlertTitle>
+                <AlertDescription>
+                  {fill(t.impApplyFailedText, { message: applyError })}
+                </AlertDescription>
+              </Alert>
+            )}
+            <DecideStep
+              preview={preview}
+              decisions={decisions}
+              onDecisions={setDecisions}
+            />
+          </div>
+        )}
+        {step === 5 && done && (
+          <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+            <Alert role="status">
+              <CircleCheckIcon />
+              <AlertTitle>{t.impApplied}</AlertTitle>
+              <AlertDescription>
+                <p>
+                  {counterList(done.result.counters, t) || t.impAppliedNothing}
+                </p>
+                <p>{t.impUndoHint}</p>
+              </AlertDescription>
+            </Alert>
+            <h2 className="font-heading text-lg font-semibold">
+              {t.impReportTitle}
+            </h2>
+            <ReportView data={done.report} />
+          </div>
+        )}
+      </div>
+
+      <footer className="flex flex-wrap items-center gap-2 border-t px-4 py-2">
+        {step > 1 && step < 5 && (
+          <Button
+            variant="outline"
+            disabled={applying}
+            onClick={() => setStep((step - 1) as Step)}
+          >
+            <ArrowLeftIcon data-icon="inline-start" />
+            {t.impBack}
+          </Button>
+        )}
+        <p
+          role="status"
+          className="min-w-0 flex-1 text-sm text-muted-foreground"
+        >
+          {footerNote}
+          {step === 3 && preview?.noChanges ? t.impNothingWritten : ""}
+        </p>
+        {step === 5 && done && <DownloadReportButton data={done.report} />}
+        {(step === 5 || (step === 3 && preview?.noChanges)) && (
+          <Button onClick={onClose}>{t.impDone}</Button>
+        )}
+        {step < 4 && !(step === 3 && preview?.noChanges) && (
+          <Button
+            disabled={!canContinue}
+            onClick={() => setStep((step + 1) as Step)}
+          >
+            {t.impNext}
+            <ArrowRightIcon data-icon="inline-end" />
+          </Button>
+        )}
+        {step === 4 && (
+          <Button
+            disabled={!preview || !canApply(preview) || applying}
+            onClick={() => void apply()}
+          >
+            {applying && <Spinner data-icon="inline-start" />}
+            {applying ? t.impApplying : t.impApply}
+          </Button>
+        )}
+      </footer>
+    </>
+  );
+}
+
+/**
+ * The import: five steps (check, match people, preview, decide, apply) over the
+ * whole screen. The file is read in the browser and nothing is written to the
+ * tree before Apply; closing at any step leaves the tree as it was.
+ */
 export function ImportDialog({
   open,
   onOpenChange,
+  treeId,
   treeName,
-  onImport,
+  tree,
+  onApplied,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  treeId: string;
   treeName: string;
-  /** Resolves to false when saving failed and the dialog stays open. */
-  onImport: (data: ImportData) => Promise<boolean>;
+  tree: TreeData;
+  /** Called once the import is written, to reload the tree. */
+  onApplied: () => void | Promise<void>;
 }) {
+  // While the database writes, the import cannot be closed.
+  const [busy, setBusy] = useState(false);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && busy) return;
+        onOpenChange(next);
+      }}
+    >
+      <DialogContent
+        showCloseButton={false}
+        className="top-0 left-0 flex h-dvh max-h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none p-0 sm:max-w-none"
+      >
         {open && (
-          <ImportBody
+          <ImportFlow
+            treeId={treeId}
             treeName={treeName}
-            onImport={onImport}
+            tree={tree}
+            onApplied={onApplied}
             onClose={() => onOpenChange(false)}
+            onBusy={setBusy}
           />
         )}
       </DialogContent>

@@ -38,6 +38,9 @@ colors:
   timeline-bar-border: "#55a167"
   timeline-link: "#7a7a68"
   timeline-partner: "#ad5b33"
+  reliability-strong: "#005e26"
+  reliability-medium: "#137738"
+  reliability-weak: "#448c56"
   background-dark: "#0c0c09"
   foreground-dark: "#fbfbf9"
   card-dark: "#1d1d16"
@@ -61,6 +64,9 @@ colors:
   timeline-bar-border-dark: "#117633"
   timeline-link-dark: "#909083"
   timeline-partner-dark: "#dc9064"
+  reliability-strong-dark: "#73f094"
+  reliability-medium-dark: "#5fd37f"
+  reliability-weak-dark: "#5cb572"
 
 typography:
   page-title:
@@ -328,8 +334,10 @@ them before writing new markup.
 | Nothing to show | `Empty` |
 | Waiting | `Spinner` for an action, `Skeleton` for content |
 | A list of actions | `DropdownMenu` |
-| A label for an icon button | `Tooltip` |
+| A label for an icon button | `Tooltip`. Only a label: it holds no links. |
 | A short note beside a control | `Popover` |
+| An explanation with a link to the docs | `HelpHint` (see Hints) |
+| The status of a fact | `StatusMark` (see Reliability) |
 | Picking a day | `Calendar` in a `Popover`, opened from a button inside the date field; the date can always be typed too |
 | A question that blocks the page | `Dialog` |
 | A form or details beside the page | `Sheet` |
@@ -340,6 +348,7 @@ App components built from them live in `src/components`:
 - `PersonItem`: one person as a pressable row, the name and the years. Use it
   anywhere a person is listed.
 - `ThemeMenu`: the light, dark and system menu.
+- `StatusMark` and `HelpHint`: see Reliability and Hints.
 
 Rules:
 
@@ -385,6 +394,52 @@ family color by hand.
 A person with no surname has no family: their bar keeps the `timeline-bar`
 tokens and their row has no dot. Color never stands alone: the surname is
 always beside it.
+
+## Reliability
+
+Every fact and link has one of seven statuses. They are named in
+`src/lib/help.ts` (one place for the names and short descriptions, in both
+languages, shared by the hint and the documentation) and drawn only with
+`StatusMark` in `src/components/StatusMark.tsx`. Never draw a status with a
+bare icon or a color.
+
+| Status | Icon | Color |
+| --- | --- | --- |
+| Confirmed (`corroborated`) | `CheckCheckIcon`, a double check | `reliability-strong` |
+| One document (`single-source`) | `FileTextIcon`, a sheet | `reliability-medium` |
+| Family testimony (`family-testimony`) | `MessageSquareQuoteIcon`, a quote | `reliability-weak` |
+| No source (`unassessed`) | `CircleIcon`, an empty circle | `muted-foreground` |
+| Hypothesis (`hypothesis`) | `CircleQuestionMarkIcon`, a question mark | `muted-foreground` |
+| Unresolved (`unresolved`) | `ScaleIcon`, scales | `muted-foreground` |
+| Conflict (`contradicted`) | `TriangleAlertIcon`, a warning triangle | `destructive` |
+
+- The three `reliability-*` tokens are a green scale, strongest first: the
+  darkest in light, the brightest in dark. Each reaches 3:1 on the page.
+  Green `primary` stays for the main action and the selection.
+- Color is never the only sign: each status has its own shape, a label (with
+  `showLabel`) and a text for screen readers (always).
+- The mark is not interactive. Put it in a button when it opens the reasoning.
+- The dashed outline of a bar means "years estimated from relatives" and the
+  dashed double line "partnership ended". Statuses do not use them.
+- On the timeline, a mark shows only the status name on hover (a `Tooltip`);
+  the card and the legend use `HelpHint`.
+- Dimming the other people when a status is chosen in the legend is the same
+  25% as when a person is selected.
+
+## Hints
+
+A hint is a short explanation beside an element with a "Learn more" link into
+the user documentation. It is a separate pattern from `Tooltip`: a tooltip
+labels an icon button and holds no links.
+
+- Build it with `HelpHint` (a `Popover`). It opens on hover, on keyboard focus
+  and on touch, closes on Esc and on a click outside, and the link inside is
+  reachable by keyboard.
+- Content: a title, one or two sentences, and the link. No long text.
+- The link opens `/docs/<page>#<anchor>` in a new tab.
+- Hints are not written in components. Add one to `HINTS` in `src/lib/help.ts`
+  (key, page, anchor, texts in both languages) and use `<HelpHint hintKey>`.
+  A test checks that every hint has a page and an anchor.
 
 ## Logo
 

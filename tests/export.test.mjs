@@ -28,4 +28,38 @@ assert.deepEqual(plain(data.partnerships), [
   { a: "a", b: "c", kind: "partners", start: { year: 1920, approx: true, original: "BEF 1920" } },
   { a: "a", b: "b", kind: "married", ended: true },
 ]);
+
+// Reliability data, meta and authors; never an email address.
+const rich = {
+  ...tree,
+  people: [{ ...tree.people[0], deathPlace: "Москва", updatedAt: "2027-03-01T10:00:00Z" }, ...tree.people.slice(1)],
+  memberNames: { u1: "ivan@example.com", u2: "Мария О." },
+  sources: [{ id: "s1", title: "Метрическая книга", kind: "archive", createdBy: "u2", origin: { importId: "i1", caseId: "c1", ref: "A-1" } }],
+  assertions: [
+    { id: "x1", subject: { person: "a" }, field: "birth", value: { year: 1895 }, status: "single-source", accepted: true, createdBy: "u1", sources: [{ sourceId: "s1", role: "supports", quote: "родился" }] },
+    { id: "x2", subject: { link: { childId: "b", parentId: "a" } }, field: "link", value: null, status: "hypothesis", accepted: true, createdBy: "u2", origin: { importId: "i2" }, sources: [] },
+    { id: "x3", subject: { partnership: "p" }, field: "link", value: null, status: "unassessed", accepted: true, authorName: "Пётр", origin: { importId: "i1", caseId: "c1", ref: "F-3" }, sources: [] },
+  ],
+};
+const text = exportJson(rich, { treeId: "t1", treeName: "Орловы", exportedAt: "2027-04-01T00:00:00Z" });
+assert.ok(!/[\w.]+@[\w.]+\.\w+/.test(text), "no email in export");
+assert.ok(!text.includes("u1") && !text.includes("u2"), "no user ids");
+const out = JSON.parse(text);
+assert.deepEqual(out.meta, { format: "banyan", version: 2, treeId: "t1", treeName: "Орловы", exportedAt: "2027-04-01T00:00:00Z" });
+assert.equal(out.people[0].deathPlace, "Москва");
+assert.equal(out.people[0].updatedAt, "2027-03-01T10:00:00Z");
+assert.equal(out.partnerships[0].id, "p");
+assert.deepEqual(out.assertions.map((a) => [a.entryMethod, a.authorName]), [["manual", "ivan"], ["file", "Мария О."], ["package", "Пётр"]]);
+assert.deepEqual(out.assertions[1].subject, { link: { child: "b", parent: "a" } });
+assert.equal(out.sources[0].entryMethod, "package");
+assert.equal(out.sources[0].authorName, "Мария О.");
+// Unknown keys (meta, sources, assertions, ...) are skipped by the importer.
+const again = parseImport("tree.json", text, 2026);
+assert.equal(again.ok, true);
+assert.equal(again.data.people.length, 3);
+assert.equal(again.data.partnerships.length, 2);
+// An old export keeps its shape: the tree without reliability data.
+const old = JSON.parse(exportJson(tree));
+assert.deepEqual(old.sources, []);
+assert.deepEqual(old.assertions, []);
 console.log("all export tests passed");

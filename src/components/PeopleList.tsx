@@ -10,7 +10,8 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useFamilyColors } from "./FamilyColors";
-import { PersonItem } from "./PersonItem";
+import { HelpHint } from "./HelpHint";
+import { PersonItem, SummaryMarks } from "./PersonItem";
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,7 +26,22 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { statusName } from "@/lib/help";
+import {
+  ALL_STATUSES,
+  needsAttention,
+  summaryHasStatus,
+  type PersonSummary,
+} from "@/lib/reliability";
 import { ISSUE_LEVELS, type Issue, type IssueLevel } from "@/lib/checks";
 import {
   Table,
@@ -45,7 +61,7 @@ import {
   useT,
 } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import type { Person } from "@/lib/types";
+import type { AssertionField, Person, Status } from "@/lib/types";
 
 const LEVEL_ICON = {
   mistake: <CircleAlertIcon className="text-destructive" />,
@@ -54,15 +70,32 @@ const LEVEL_ICON = {
 };
 
 type Filter = "all" | IssueLevel;
+/** The reliability filter: everyone, who needs a look, or one status. */
+type ReliabilityFilter = "all" | "attention" | Status;
+
+/** Which hint explains a note about a fact. */
+const ISSUE_HINTS: Partial<Record<Issue["code"], string>> = {
+  contradictedFact: "checks.issue",
+  unresolvedFact: "checks.issue",
+  hypothesisFact: "checks.issue",
+  oneChain: "checks.issue",
+  noSource: "checks.issue",
+};
 
 export function PeopleList({
   people,
   issues,
   selectedId,
+  summaries,
   onSelect,
   onEdit,
 }: {
   people: Person[];
+  /**
+   * The summary status of each person (`personSummaries(tree)`). Left out, or
+   * with nothing but "No source", the list has no reliability controls.
+   */
+  summaries?: Map<string, PersonSummary>;
   /** What is wrong, missing or worth adding, by person id. */
   issues: Map<string, Issue[]>;
   selectedId: string | null;
@@ -75,6 +108,53 @@ export function PeopleList({
   const familyOf = useFamilyColors();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [reliable, setReliable] = useState<ReliabilityFilter>("all");
+  const summaryOf = (id: string) => summaries?.get(id);
+  // A tree where nothing was assessed looks as it always did.
+  const assessed = people.some((p) => {
+    const s = summaryOf(p.id);
+    return s && (s.status !== "unassessed" || needsAttention(s));
+  });
+  const passes = (p: Person) => {
+    const s = summaryOf(p.id);
+    if (reliable === "all" || !s) return true;
+    return reliable === "attention"
+      ? needsAttention(s)
+      : summaryHasStatus(s, reliable);
+  };
+  const countBy = (r: ReliabilityFilter) =>
+    people.filter((p) => {
+      const s = summaryOf(p.id);
+      if (!s) return false;
+      return r === "all"
+        ? true
+        : r === "attention"
+          ? needsAttention(s)
+          : summaryHasStatus(s, r);
+    }).length;
+  const fieldName: Record<AssertionField, string> = {
+    givenName: t.givenName,
+    patronymic: t.patronymic,
+    surname: t.surname,
+    maidenName: t.maidenName,
+    birth: t.born,
+    birthPlace: t.birthPlace,
+    death: t.died,
+    deathPlace: t.deathPlace,
+    residence: t.columnCity,
+    other: t.otherFacts,
+    link: t.factLink,
+    start: t.partnershipStarted,
+    end: t.partnershipEnded,
+  };
+  const reliabilityItems = [
+    { value: "all", label: t.reliabilityAll },
+    { value: "attention", label: `${t.reliabilityAttention} (${countBy("attention")})` },
+    ...ALL_STATUSES.map((s) => ({
+      value: s,
+      label: `${statusName(s, locale)} (${countBy(s)})`,
+    })),
+  ];
   const levelName = {
     mistake: t.issuesMistake,
     missing: t.issuesMissing,
@@ -90,6 +170,7 @@ export function PeopleList({
   const q = query.trim().toLocaleLowerCase(locale);
   const shown = people
     .filter((p) => filter === "all" || issuesOf(p.id).length > 0)
+    .filter(passes)
     .filter((p) =>
       [fullName(p), p.maidenName ?? ""]
         .join(" ")
@@ -117,7 +198,15 @@ export function PeopleList({
             >
               {LEVEL_ICON[issue.level]}
               <span className="sr-only">{levelName[issue.level]}:</span>
-              <span>{fill(t[`issue_${issue.code}`], issue.values ?? {})}</span>
+              <span>
+                {ISSUE_HINTS[issue.code] && issue.values?.field
+                  ? `${fieldName[issue.values.field as AssertionField] ?? ""}: `
+                  : ""}
+                {fill(t[`issue_${issue.code}`], issue.values ?? {})}
+              </span>
+              {ISSUE_HINTS[issue.code] && (
+                <HelpHint hintKey={ISSUE_HINTS[issue.code]!} className="-mt-0.5" />
+              )}
             </li>
           ))}
         </ul>
@@ -167,6 +256,35 @@ export function PeopleList({
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
+      {assessed && (
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <label
+            htmlFor="reliability-filter"
+            className="text-sm text-muted-foreground"
+          >
+            {t.reliabilityFilter}
+          </label>
+          <Select
+            items={reliabilityItems}
+            value={reliable}
+            onValueChange={(v) => setReliable((v ?? "all") as ReliabilityFilter)}
+          >
+            <SelectTrigger id="reliability-filter" size="sm" className="min-w-52">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {reliabilityItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <HelpHint hintKey="status.summary" />
+        </div>
+      )}
       {shown.length === 0 ? (
         <Empty className="max-w-xl flex-none border">
           <EmptyHeader>
@@ -188,6 +306,7 @@ export function PeopleList({
                   person={p}
                   detailed
                   current={selectedId === p.id}
+                  summary={assessed ? summaryOf(p.id) : undefined}
                   onSelect={onSelect}
                 />
                 {issuesOf(p.id).length > 0 && (
@@ -204,6 +323,7 @@ export function PeopleList({
                   <TableHead>{t.born}</TableHead>
                   <TableHead>{t.died}</TableHead>
                   <TableHead>{t.columnCity}</TableHead>
+                  {assessed && <TableHead>{t.reliabilityColumn}</TableHead>}
                   <TableHead className="w-2/5">{t.columnFix}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -259,6 +379,13 @@ export function PeopleList({
                       <TableCell className="whitespace-normal">
                         {p.residence?.name ?? "—"}
                       </TableCell>
+                      {assessed && (
+                        <TableCell>
+                          {summaryOf(p.id) ? (
+                            <SummaryMarks summary={summaryOf(p.id)!} always showLabel />
+                          ) : null}
+                        </TableCell>
+                      )}
                       <TableCell
                         className="whitespace-normal"
                         onClick={(e) => e.stopPropagation()}

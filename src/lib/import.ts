@@ -1,4 +1,10 @@
 import { dateOfRecord, parseDateRecord, withOriginal } from "./dates.ts";
+import {
+  readImportFile,
+  RESEARCH_FORMAT,
+  type ParseOptions,
+  type PackageResult,
+} from "./research-import.ts";
 import type { FuzzyDate, Gender, ParentKind, Place } from "./types";
 
 /**
@@ -677,4 +683,42 @@ export function parseImport(
   if (format === "gedcom") return parseGedcom(content, currentYear);
   if (format === "json") return parseJson(content, currentYear);
   return parseCsv(content, currentYear);
+}
+
+// ---------------------------------------------------------------------------
+// Any file: the entry point of the import dialog
+// ---------------------------------------------------------------------------
+
+/**
+ * True when the text is a research package: a JSON object whose "format" is
+ * "banyan-research". Cheap, so that the dialog can tell before parsing.
+ */
+export function isResearchPackage(source: string): boolean {
+  const content = source.replace(/^\uFEFF/, "").trimStart();
+  if (!content.startsWith("{")) return false;
+  if (!content.includes(RESEARCH_FORMAT)) return false;
+  try {
+    const root: unknown = JSON.parse(content);
+    return (
+      Boolean(root) &&
+      typeof root === "object" &&
+      (root as Record<string, unknown>).format === RESEARCH_FORMAT
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Reads a file of any of the four formats to the normalized package that the
+ * merge works on (`lib/import-merge.ts`). A research package is read by
+ * `lib/research-import.ts`; GEDCOM, CSV and JSON are read by `parseImport`
+ * above, whose results do not change, and brought to the same shape.
+ */
+export function readImport(
+  fileName: string,
+  source: string,
+  options: ParseOptions = {},
+): PackageResult {
+  return readImportFile(fileName, source, options);
 }

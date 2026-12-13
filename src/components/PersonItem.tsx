@@ -1,9 +1,11 @@
 "use client";
 
 import { useFamilyColor } from "./FamilyColors";
+import { StatusMark } from "./StatusMark";
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { Item, ItemContent, ItemTitle } from "@/components/ui/item";
 import { fullName, lifespan, shortName, useT } from "@/lib/i18n";
+import type { PersonSummary } from "@/lib/reliability";
 import { cn } from "@/lib/utils";
 import type { Person } from "@/lib/types";
 
@@ -12,6 +14,7 @@ export function PersonItem({
   person,
   detailed = false,
   current = false,
+  summary,
   onSelect,
 }: {
   person: Person;
@@ -19,6 +22,11 @@ export function PersonItem({
   detailed?: boolean;
   /** Mark the row as the person whose card is open. */
   current?: boolean;
+  /**
+   * The person's summary status. Drawn as a mark before the years; left out,
+   * or "unassessed" with nothing to look at, it draws nothing.
+   */
+  summary?: PersonSummary;
   onSelect: (id: string) => void;
 }) {
   const t = useT();
@@ -59,9 +67,40 @@ export function PersonItem({
           )}
         </ItemTitle>
       </ItemContent>
+      {summary && <SummaryMarks summary={summary} />}
       <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
         {lifespan(person)}
       </span>
     </Item>
+  );
+}
+
+/**
+ * The summary sign of a person: the strongest status, then the marks that
+ * need attention. A person with nothing but "No source" shows no sign, so a
+ * tree without sources looks as it always did.
+ */
+export function SummaryMarks({
+  summary,
+  always = false,
+  showLabel = false,
+}: {
+  summary: PersonSummary;
+  /** Write the status names beside the marks. */
+  showLabel?: boolean;
+  /** Draw "No source" too. */
+  always?: boolean;
+}) {
+  if (!always && summary.status === "unassessed" && summary.attention.length === 0)
+    return null;
+  return (
+    <span className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+      {(always || summary.status !== "unassessed") && (
+        <StatusMark status={summary.status} size="sm" showLabel={showLabel} />
+      )}
+      {summary.attention.map((flag) => (
+        <StatusMark key={flag} status={flag} size="sm" showLabel={showLabel} />
+      ))}
+    </span>
   );
 }
