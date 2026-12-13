@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useFamilyColors } from "./FamilyColors";
 import { HelpHint } from "./HelpHint";
 import { STATUS_VISUALS, StatusMark } from "./StatusMark";
+import { TimelineSearch } from "./TimelineSearch";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
@@ -285,6 +286,54 @@ export function TimelineChart({
   // Where the ruler ends and the bars begin.
   const top = AXIS_H + (showEvents ? EVENT_LANES * EVENT_LANE_H + 6 : 0);
 
+  // The person chosen in the search field. They stay in the field after the
+  // selection moves on, until the field is cleared.
+  const [searched, setSearched] = useState<string | null>(null);
+  const searchedId = searched && layout.byId.has(searched) ? searched : null;
+  const glide = useRef(0);
+  const stopGlide = () => cancelAnimationFrame(glide.current);
+  useEffect(() => stopGlide, []);
+
+  /**
+   * Moves the chart so that a person's bar is in the middle of it, both ways,
+   * at the current zoom. The size of the chart is read on every frame,
+   * because the person card opening beside it makes it narrower.
+   */
+  const focusOn = (id: string) => {
+    const row = layout.byId.get(id);
+    const svg = svgRef.current;
+    if (!row || !svg) return;
+    stopGlide();
+    const from = view;
+    const target = () => {
+      const { width: w, height: h } = svg.getBoundingClientRect();
+      const barW = Math.max((row.end - row.start) * PX_PER_YEAR * from.k, 6);
+      // A bar wider than the chart starts near its left edge instead.
+      const left = barW < w - 2 * PAD ? (w - barW) / 2 : PAD * 2;
+      const tx = left - row.start * PX_PER_YEAR * from.k;
+      const mid = top + 12 + row.row * ROW_H + BAR_H / 2;
+      const ty = (top + h) / 2 - mid;
+      return { k: from.k, tx, ty };
+    };
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const start = performance.now();
+    const DURATION = reduced ? 0 : 400;
+    const frame = (now: number) => {
+      const p = DURATION ? Math.min((now - start) / DURATION, 1) : 1;
+      const ease = 1 - (1 - p) ** 3;
+      const to = target();
+      setView({
+        k: from.k,
+        tx: from.tx + (to.tx - from.tx) * ease,
+        ty: from.ty + (to.ty - from.ty) * ease,
+      });
+      if (p < 1) glide.current = requestAnimationFrame(frame);
+    };
+    glide.current = requestAnimationFrame(frame);
+  };
+
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef({ moved: 0, target: null as string | null, pinch: 0 });
 
@@ -299,6 +348,7 @@ export function TimelineChart({
     // stop the page from scrolling.
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      cancelAnimationFrame(glide.current);
       const px = e.clientX - svg.getBoundingClientRect().left;
       if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
         const dx = e.shiftKey ? e.deltaY : e.deltaX;
@@ -324,6 +374,7 @@ export function TimelineChart({
   };
 
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    stopGlide();
     e.currentTarget.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.current.size === 1) {
@@ -452,7 +503,10 @@ export function TimelineChart({
             variant="outline"
             size="icon-lg"
             aria-label={label}
-            onClick={onClick}
+            onClick={() => {
+              stopGlide();
+              onClick();
+            }}
             className="size-10"
           />
         }
@@ -466,6 +520,19 @@ export function TimelineChart({
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-card px-3 py-2">
+        <TimelineSearch
+          people={tree.people}
+          value={searchedId}
+          onChoose={(id) => {
+            setSearched(id);
+            onSelect(id);
+            focusOn(id);
+          }}
+          onClear={() => {
+            if (searchedId && selectedId === searchedId) onSelect(null);
+            setSearched(null);
+          }}
+        />
         <div className="flex items-center gap-2">
           <span className="text-sm text-muted-foreground">{t.colorBy}</span>
           <ToggleGroup

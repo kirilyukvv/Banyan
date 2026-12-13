@@ -13,6 +13,7 @@ import {
   UserPlusIcon,
   UsersIcon,
 } from "lucide-react";
+import { ComboboxDemo } from "./combobox-demo";
 import { Demo, Eyebrow, Section } from "./section";
 import { ToastDemo } from "./toast-demo";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -308,6 +309,9 @@ export function ComponentGallery() {
                 <Kbd>/</Kbd>
               </InputGroupAddon>
             </InputGroup>
+          </Demo>
+          <Demo title="Combobox: typed to filter, with a clear button">
+            <ComboboxDemo />
           </Demo>
           <Demo title="Input: disabled">
             <Input

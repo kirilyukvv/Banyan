@@ -313,7 +313,7 @@ Latin and Cyrillic. `font-sans` and `font-heading` both point to it.
 
 ## Components
 
-Thirty components are installed in `src/components/ui`. Build screens from
+Thirty-one components are installed in `src/components/ui`. Build screens from
 them before writing new markup.
 
 | Need | Use |
@@ -324,6 +324,7 @@ them before writing new markup.
 | Switching views | `Tabs` |
 | A text field | `Field` with `FieldLabel`, then `Input` or `Textarea`. Add `InputGroup` for an icon or a unit inside the field. |
 | A choice from a list | `Select` |
+| A choice from a long list, found by typing | `Combobox`, with `showClear` and a `clearLabel` when the choice can be taken back |
 | A row in a list | `Item` |
 | A group of content | `Card` |
 | A status or a role | `Badge` |
@@ -479,6 +480,13 @@ The chart's tokens are mixed from `primary`, `background` and
 the chart. `timeline-partner` is the one color outside the green and olive
 palette: a terracotta, so that partnerships stand apart from parent links.
 
+The search field in the chart's toolbar (`TimelineSearch`, a `Combobox`) finds
+a person by any word of their name, in Cyrillic or Latin letters
+(`src/lib/search.ts`). Choosing someone selects them, as a click on their bar
+does, and glides the chart until their bar is in the middle, across and down.
+The name stays in the field after the selection moves on; its clear button
+empties it.
+
 On a bar, the name is `foreground` and the years are `muted-foreground`. On
 the selected bar the years are `foreground` too, because its fill is too
 strong for the muted color.
@@ -535,5 +543,4 @@ screen readers, so color is never the only sign.
   outline alone does not meet the 3:1 that WCAG asks of a control's boundary.
 - Montserrat is wide. A long name on a short timeline bar runs past the bar's
   end; a halo behind the text keeps it readable.
-- There is no table or combobox yet. Add them with the CLI when a screen needs
-  one.
+- There is no data table yet. Add it with the CLI when a screen needs one.
