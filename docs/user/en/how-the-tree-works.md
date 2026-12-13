@@ -11,6 +11,13 @@ the dates and places of birth and death, a place of residence, notes and
 photos, and a mark that says whether they are alive. The timeline draws one bar
 per person from birth to death; the colour of the bar follows the surname.
 
+To find someone on the timeline, type any part of their name in the search
+field above it: the given name, the patronymic, the surname or the maiden
+name, in Cyrillic or Latin letters ("Ivan" finds Иван too). Pick them from the
+list and the timeline moves to their bar and selects it. A click on the empty
+chart or on another person moves the selection on; the name stays in the field
+until you clear it with the cross.
+
 ## Parent and child links {#parent-links}
 
 A link joins a child to a parent. A child has at most two biological parents;
