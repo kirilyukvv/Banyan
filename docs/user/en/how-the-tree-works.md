@@ -18,6 +18,9 @@ list and the timeline moves to their bar and selects it. A click on the empty
 chart or on another person moves the selection on; the name stays in the field
 until you clear it with the cross.
 
+The same search works when you add a relative: in the "Who" field, type any
+part of the name to find someone already in the tree, or keep "A new person".
+
 ## Parent and child links {#parent-links}
 
 A link joins a child to a parent. A child has at most two biological parents;

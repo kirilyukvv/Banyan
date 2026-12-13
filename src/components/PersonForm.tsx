@@ -5,6 +5,7 @@ import { useId, useRef, useState } from "react";
 import type { DropdownProps } from "react-day-picker";
 import { enUS, ru } from "react-day-picker/locale";
 import { CityField } from "./CityField";
+import { RelativePicker } from "./RelativePicker";
 import {
   EMPTY_DRAFT,
   FactBlock,
@@ -73,6 +74,7 @@ import {
   displayName,
   fill,
   formatDate,
+  fullName,
   lifespan,
   useLocale,
   useT,
@@ -544,12 +546,9 @@ function FormBody({
   );
   const option = (p: Person) => ({
     value: p.id,
-    label: `${displayName(p, t)} · ${lifespan(p)}`,
+    label: `${fullName(p) || t.unnamed} · ${lifespan(p)}`,
   });
-  const whoItems = [
-    { value: NEW, label: t.newPersonOption },
-    ...people.filter((p) => !excludedIds.includes(p.id)).map(option),
-  ];
+  const whoPeople = people.filter((p) => !excludedIds.includes(p.id));
   const otherParentItems = [
     { value: NONE, label: t.noOtherParent },
     ...partnerIds.flatMap((pid) => {
@@ -778,27 +777,16 @@ function FormBody({
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         <FieldGroup>
-          {relative && whoItems.length > 1 && (
+          {relative && whoPeople.length > 0 && (
             <Field>
               <FieldLabel htmlFor={`${id}-who`}>{t.who}</FieldLabel>
-              <Select
-                items={whoItems}
+              <RelativePicker
+                id={`${id}-who`}
+                people={whoPeople}
+                newValue={NEW}
                 value={who}
-                onValueChange={(v) => setWho(v ?? NEW)}
-              >
-                <SelectTrigger id={`${id}-who`} className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {whoItems.map((item) => (
-                      <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+                onChange={setWho}
+              />
             </Field>
           )}
 

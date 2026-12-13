@@ -487,6 +487,12 @@ does, and glides the chart until their bar is in the middle, across and down.
 The name stays in the field after the selection moves on; its clear button
 empties it.
 
+The "Who" field of a new relative (`RelativePicker`) is the same `Combobox`
+with the same search: "A new person" leads the list until a name is typed,
+then follows the matches, so Enter takes the best one. Both lists show a
+person as `PersonOption`: the family's color, the full name with the
+patronymic, the maiden name and the years.
+
 On a bar, the name is `foreground` and the years are `muted-foreground`. On
 the selected bar the years are `foreground` too, because its fill is too
 strong for the muted color.
