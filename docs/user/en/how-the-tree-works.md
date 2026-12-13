@@ -36,8 +36,8 @@ puts them in groups:
 
 - **Full siblings**: both parents shared.
 - **Half siblings**: one parent shared, and both have a different second
-  parent recorded. They are grouped by the shared parent, with "shared
-  father" or "shared mother" in the title.
+  parent recorded. They are grouped by the shared parent: "father's
+  side" or "mother's side", with the parent's name.
 - **Step siblings**: no parent shared; they are joined by a step-parent, that
   is, by their parents' marriage or couple.
 - **Siblings** with no qualifier: one parent shared, but one of the two has no
