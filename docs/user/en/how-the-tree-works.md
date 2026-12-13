@@ -29,6 +29,24 @@ line from the parents to the child. A link can be marked as a hypothesis (see
 [Reliability statuses](statuses.md#hypothesis)): it is then drawn dotted and
 left out of the checks of dates and of the number of parents.
 
+## Siblings {#siblings}
+
+A person's card finds their brothers and sisters from the parent links and
+puts them in groups:
+
+- **Full siblings**: both parents shared.
+- **Half siblings**: one parent shared, and both have a different second
+  parent recorded. They are grouped by the shared parent, with "shared
+  father" or "shared mother" in the title.
+- **Step siblings**: no parent shared; they are joined by a step-parent, that
+  is, by their parents' marriage or couple.
+- **Siblings** with no qualifier: one parent shared, but one of the two has no
+  second parent recorded, so whether they are full or half siblings is not
+  known.
+
+An adoptive parent counts as a parent; a step link does not. Links and couples
+marked as hypotheses are left out.
+
 ## Couples {#couples}
 
 A couple joins two people, with an optional start and end. A couple that has

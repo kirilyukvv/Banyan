@@ -57,12 +57,14 @@ import {
   useT,
 } from "@/lib/i18n";
 import type { Relations, Row } from "@/lib/layout";
+import { siblingGroups } from "@/lib/siblings";
 import type { FactChange, HistoryEntry, HistoryRef } from "@/lib/facts";
 import type { ImportRecord, PhotosApi } from "@/lib/supabase/data";
 import type {
   AssertionField,
   AssertionSubject,
   FuzzyDate,
+  ParentLink,
   Partnership,
   Person,
   TreeData,
@@ -115,6 +117,7 @@ export function PersonPanel({
   people,
   relations,
   partnerships,
+  parentLinks,
   editor,
   photos,
   reliability,
@@ -125,6 +128,8 @@ export function PersonPanel({
   people: Map<string, Person>;
   relations: Relations;
   partnerships: Partnership[];
+  /** The tree's parent links, for the kind of each (biological, step...). */
+  parentLinks: ParentLink[];
   /** Left out when the tree is read-only. */
   editor?: PanelEditor;
   /** The person's photos; left out where there is nowhere to keep them. */
@@ -146,12 +151,25 @@ export function PersonPanel({
   const family = familyKey(p.surname);
   const familyColor = useFamilyColor(p);
   const parents = relations.parents.get(p.id) ?? [];
-  const siblings = new Set<string>();
-  for (const parent of parents) {
-    for (const kid of relations.children.get(parent) ?? []) {
-      if (kid !== p.id) siblings.add(kid);
-    }
-  }
+  const linkKinds = new Map(
+    parentLinks.map((link) => [`${link.childId}:${link.parentId}`, link.kind]),
+  );
+  const siblings = siblingGroups(p.id, {
+    ...relations,
+    kindOf: (childId, parentId) => linkKinds.get(`${childId}:${parentId}`),
+  });
+  /** The title of the half siblings who share `parentId`. */
+  const halfTitle = (parentId: string) => {
+    const parent = people.get(parentId);
+    const name = parent ? displayName(parent, t) : t.unnamed;
+    const text =
+      parent?.gender === "male"
+        ? t.halfSiblingsFather
+        : parent?.gender === "female"
+          ? t.halfSiblingsMother
+          : t.halfSiblingsVia;
+    return fill(text, { name });
+  };
 
   // The person's partnerships, by the other person in each.
   const withPartner = new Map<string, Partnership>();
@@ -560,7 +578,12 @@ export function PersonPanel({
           </Fragment>
         );
       })}
-      {group(t.siblings, [...siblings])}
+      {group(t.fullSiblings, siblings.full)}
+      {siblings.half.map(({ parentId, ids }) => (
+        <Fragment key={parentId}>{group(halfTitle(parentId), ids)}</Fragment>
+      ))}
+      {group(t.stepSiblings, siblings.step)}
+      {group(t.siblings, siblings.unknown)}
 
       {ctx && (
         <OtherFacts

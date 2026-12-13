@@ -246,6 +246,7 @@ function Workspace({
             people={people}
             relations={relations}
             partnerships={tree.partnerships}
+            parentLinks={tree.parentLinks}
             photos={photos}
             editor={
               editor && {
