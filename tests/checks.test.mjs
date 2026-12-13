@@ -68,3 +68,31 @@ assert.deepEqual(codes("back"), [
 ]);
 assert.deepEqual(codes("twin"), ["noRelatives", "possibleDuplicate"]);
 console.log("all check tests passed");
+
+// Statuses
+{
+  const as = (id, subject, field, status, sources = []) => ({
+    id, subject, field, value: null, status, accepted: true, sources,
+  });
+  const src = (id, kind = "archive", chain) => ({ id, title: id, kind, ...(chain ? { chain } : {}) });
+  const t = {
+    people: [person("a", "A", "B", "male", 1900, 1950), person("b", "C", "D", "male", 1900, 1950), person("c", "E", "F", "male", 1900, 1950), person("d", "G", "H", "male", 1900, 1950)],
+    parentLinks: [],
+    partnerships: [],
+    sources: [src("s1", "archive", "x"), src("s2", "archive", "x")],
+    assertions: [
+      as("1", { person: "a" }, "birth", "contradicted"),
+      as("2", { person: "b" }, "birth", "corroborated", [{ sourceId: "s1", role: "supports" }, { sourceId: "s2", role: "supports" }]),
+      as("3", { person: "c" }, "birth", "single-source"),
+      as("4", { person: "d" }, "birth", "unresolved"),
+      as("5", { person: "d" }, "death", "hypothesis"),
+    ],
+  };
+  const found = findIssues(t, buildRelations(t), 2026);
+  const has = (id, code, level) => assert.ok(found.get(id)?.some((i) => i.code === code && i.level === level), `${id} ${code}`);
+  has("a", "contradictedFact", "mistake");
+  has("b", "oneChain", "mistake");
+  has("c", "noSource", "missing");
+  has("d", "unresolvedFact", "suggestion");
+  has("d", "hypothesisFact", "suggestion");
+}

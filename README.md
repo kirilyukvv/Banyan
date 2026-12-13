@@ -42,6 +42,27 @@ and 1895", and an export gives the record back unchanged.
 
 Not built yet: change history.
 
+## Documentation
+
+The site has its own documentation at `/docs/` (static pages, no sign-in):
+one part for the people who use Banyan, in English and Russian, and one for
+developers, in English. It opens from the account menu, in a new tab, and the
+hints in the interface link into it. The pages are Markdown in the repository
+and are built with the site:
+
+- `docs/user/{en,ru}/`: the user pages (the tree, statuses, sources, authorship,
+  import, export and research, data checks, access and privacy).
+- `docs/dev/`: the data model, the database functions, file formats and the
+  structure of the app. `docs/IMPORT.md` and `docs/RESEARCH-IMPORT.md` are
+  shown as pages too.
+- `src/app/docs/`, `src/components/docs/`, `src/lib/docs.ts` and
+  `src/lib/markdown.ts`: the section itself.
+- `src/lib/help.ts`: every hint, with the page and anchor it links to.
+
+A change to a migration, a database function, a status or a file format ships
+with the change to these pages in the same commit; `npm test` checks the
+database against the pages and the hints against their anchors.
+
 ## Run locally
 
 ```bash
@@ -97,8 +118,9 @@ Add a component with `npx shadcn@latest add <name>`.
 - `src/components/TimelineChart.tsx`: the pan-and-zoom timeline chart.
 - `src/components/MapView.tsx`: the Map tab, loaded when it is first opened.
 - `src/lib/geocode.ts`: city search through the Open-Meteo geocoding service.
-- `supabase/migrations/0001_init.sql`: database tables and access rules
-  (viewer, editor and owner roles per tree).
+- `supabase/migrations/`: database tables, functions and access rules
+  (viewer, editor and owner roles per tree); described in `docs/dev/`.
+- `src/app/docs/`: the documentation pages, built from `docs/`.
 
 ## Stack
 

@@ -1,13 +1,31 @@
 import { createClient } from "./client";
-import { withOriginal } from "@/lib/dates";
+import type { HistoryEntry } from "@/lib/facts";
 import type { ImportData } from "@/lib/import";
 import type {
+  AssertionField,
+  Confidence,
   FuzzyDate,
-  Gender,
-  ParentKind,
+  Originality,
   Person,
+  SourceKind,
+  SourceRole,
+  Status,
   TreeData,
 } from "@/lib/types";
+import {
+  assertionsFromRows,
+  importFromRow,
+  memberNamesFromRows,
+  parentLinkFromRow,
+  partnershipFromRow,
+  personFromRow,
+  readPages,
+  sourceFromRow,
+  toColumns,
+  type ImportRecord,
+} from "./mapping";
+
+export { authorLabel, type ImportRecord } from "./mapping";
 
 export type Role = "viewer" | "editor" | "owner";
 export type TreeSummary = { id: string; name: string; role: Role };
@@ -21,57 +39,6 @@ let client: ReturnType<typeof createClient> | undefined;
 export function supabase() {
   client ??= createClient();
   return client;
-}
-
-type DateColumns = {
-  date: string | null;
-  precision: string | null;
-  /** The date as its source records it; see `lib/dates.ts`. */
-  original: string | null;
-};
-
-function toColumns(d: FuzzyDate | undefined): DateColumns {
-  if (!d) return { date: null, precision: null, original: null };
-  const pad = (n: number, width = 2) => String(n).padStart(width, "0");
-  const exact = Boolean(d.month && d.day);
-  // An approximate date keeps as much of itself as was given.
-  const precision = exact
-    ? d.approx
-      ? "about_exact"
-      : "exact"
-    : d.month
-      ? d.approx
-        ? "about_month"
-        : "month"
-      : d.approx
-        ? "about"
-        : "year";
-  // Parts that are not known are stored as the first month or day.
-  return {
-    date: `${pad(d.year, 4)}-${pad(d.month ?? 1)}-${pad(exact ? d.day! : 1)}`,
-    precision,
-    original: d.original ?? null,
-  };
-}
-
-function fromColumns(
-  date: string | null,
-  precision: string | null,
-  original: string | null,
-): FuzzyDate | undefined {
-  if (!date) return undefined;
-  const [year, month, day] = date.split("-").map(Number);
-  const stored = (): FuzzyDate => {
-    if (precision === "about") return { year, approx: true };
-    if (precision === "about_month") return { year, month, approx: true };
-    if (precision === "about_exact") return { year, month, day, approx: true };
-    if (precision === "exact") return { year, month, day };
-    if (precision === "month") return { year, month };
-    return { year };
-  };
-  // A record is only as good as its agreement with the date: one left behind
-  // by a later change of the date is not shown.
-  return withOriginal(stored(), original);
 }
 
 function fail(error: { message: string } | null): void {
@@ -125,76 +92,57 @@ export async function saveFamilyColors(
   fail(error);
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Rows = Record<string, any>[];
+
+/** Every row of a table of the tree, in pages of 1,000 (the server's limit). */
+function allRows(table: string, treeId: string, columns = "*"): Promise<Rows> {
+  const db = supabase();
+  return readPages<Rows[number]>((from, to) =>
+    db
+      .from(table)
+      .select(columns)
+      .eq("tree_id", treeId)
+      // A total order, so that no row repeats or is missed between pages.
+      .order("id")
+      .range(from, to),
+  );
+}
+
 export async function fetchTree(treeId: string): Promise<TreeData> {
   const db = supabase();
-  const [people, links, partnerships, colors] = await Promise.all([
-    db.from("people").select("*").eq("tree_id", treeId).order("created_at"),
-    db.from("parent_links").select("*").eq("tree_id", treeId),
-    db.from("partnerships").select("*").eq("tree_id", treeId),
-    db.from("family_colors").select("family, color").eq("tree_id", treeId),
-  ]);
+  const [people, links, partnerships, colors, assertions, links2, sources, names] =
+    await Promise.all([
+      readPages<Rows[number]>((from, to) =>
+        db
+          .from("people")
+          .select("*")
+          .eq("tree_id", treeId)
+          .order("created_at")
+          .order("id")
+          .range(from, to),
+      ),
+      allRows("parent_links", treeId),
+      allRows("partnerships", treeId),
+      db.from("family_colors").select("family, color").eq("tree_id", treeId),
+      allRows("assertions", treeId),
+      allRows("assertion_sources", treeId),
+      allRows("sources", treeId),
+      db.rpc("tree_member_names", { tree: treeId }),
+    ]);
   fail(colors.error);
-  fail(people.error);
-  fail(links.error);
-  fail(partnerships.error);
+  fail(names.error);
+  const versions = assertionsFromRows(assertions, links, links2);
   return {
     familyColors: Object.fromEntries(
       (colors.data ?? []).map((r) => [r.family as string, r.color as number]),
     ),
-    people: (people.data ?? []).map((r) => ({
-      id: r.id,
-      givenName: r.given_name,
-      patronymic: r.patronymic ?? undefined,
-      surname: r.surname,
-      maidenName: r.maiden_name ?? undefined,
-      gender: r.gender as Gender,
-      birth: fromColumns(
-        r.birth_date,
-        r.birth_precision,
-        r.birth_date_original ?? null,
-      ),
-      death: fromColumns(
-        r.death_date,
-        r.death_precision,
-        r.death_date_original ?? null,
-      ),
-      birthPlace: r.birth_place ?? undefined,
-      residence:
-        r.residence_place !== null &&
-        r.residence_lat !== null &&
-        r.residence_lng !== null
-          ? {
-              name: r.residence_place,
-              lat: r.residence_lat,
-              lng: r.residence_lng,
-            }
-          : undefined,
-      living: r.is_living,
-      notes: r.notes ?? undefined,
-      avatar: r.avatar_path ?? undefined,
-    })),
-    parentLinks: (links.data ?? []).map((r) => ({
-      childId: r.child_id,
-      parentId: r.parent_id,
-      kind: r.kind as ParentKind,
-    })),
-    partnerships: (partnerships.data ?? []).map((r) => ({
-      id: r.id,
-      a: r.person_a,
-      b: r.person_b,
-      kind: r.kind,
-      start: fromColumns(
-        r.start_date,
-        r.start_precision,
-        r.start_date_original ?? null,
-      ),
-      ended: Boolean(r.ended) || r.end_date !== null,
-      end: fromColumns(
-        r.end_date,
-        r.end_precision,
-        r.end_date_original ?? null,
-      ),
-    })),
+    people: people.map(personFromRow),
+    parentLinks: links.map(parentLinkFromRow),
+    partnerships: partnerships.map(partnershipFromRow),
+    assertions: versions,
+    sources: sources.map(sourceFromRow),
+    memberNames: memberNamesFromRows((names.data ?? []) as Rows),
   };
 }
 
@@ -212,6 +160,7 @@ function personColumns(p: PersonDraft) {
     birth_precision: birth.precision,
     birth_date_original: birth.original,
     birth_place: text(p.birthPlace),
+    death_place: p.living ? null : text(p.deathPlace),
     residence_place: p.residence?.name ?? null,
     residence_lat: p.residence?.lat ?? null,
     residence_lng: p.residence?.lng ?? null,
@@ -315,74 +264,287 @@ export async function removePartnership(id: string) {
   fail(error);
 }
 
-function chunks<T>(items: T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < items.length; i += size)
-    out.push(items.slice(i, i + size));
-  return out;
+// ---------------------------------------------------------------------------
+// Reliability: versions of facts, sources, names, imports.
+// Functions of the database; see docs/dev/functions.md.
+// ---------------------------------------------------------------------------
+
+/** What a version is about, by the ids the database uses. */
+export type AssertionTarget =
+  | { person: string }
+  | { parentLink: string }
+  | { partnership: string };
+
+/** A new source, made together with the version that cites it. */
+export type SourceInput = {
+  title: string;
+  kind: SourceKind;
+  citation?: string;
+  url?: string;
+  accessedOn?: string;
+  originality?: Originality;
+  chain?: string;
+  note?: string;
+  informantUser?: string;
+  informantName?: string;
+};
+
+/** A link of a version to a source of the tree, or to one made on the way. */
+export type SourceCitation = (
+  | { sourceId: string }
+  | { source: SourceInput }
+) & {
+  role?: SourceRole;
+  directness?: "direct" | "indirect";
+  quote?: string;
+};
+
+export type SetAssertionInput = {
+  treeId: string;
+  subject: AssertionTarget;
+  field: AssertionField;
+  /** The canonical value of the field; null for an empty one. */
+  value: unknown;
+  status?: Status;
+  confidence?: Confidence | null;
+  rationale?: string | null;
+  asWritten?: string | null;
+  /** Undefined leaves the links of the version as they are; a list replaces them. */
+  sources?: SourceCitation[];
+  /** Undefined or true makes the version accepted; false keeps it aside. */
+  accepted?: boolean;
+  /** Changes this version instead of making a new one. */
+  versionId?: string;
+};
+
+export type SetAssertionResult = {
+  id: string;
+  sourceIds: string[];
+  /** The value the tree had was kept as a version. */
+  kept: boolean;
+};
+
+/** Makes or changes a version, with its status and sources. */
+export async function setAssertion(
+  input: SetAssertionInput,
+): Promise<SetAssertionResult> {
+  const { data, error } = await supabase().rpc("set_assertion", {
+    tree: input.treeId,
+    subject: input.subject,
+    fact_field: input.field,
+    fact_value: input.value ?? null,
+    fact_status: input.status ?? "unassessed",
+    fact_confidence: input.confidence ?? null,
+    fact_rationale: input.rationale ?? null,
+    fact_as_written: input.asWritten ?? null,
+    fact_sources: input.sources ?? null,
+    make_accepted: input.accepted ?? null,
+    version_id: input.versionId ?? null,
+  });
+  fail(error);
+  const r = data as { id: string; sourceIds?: string[]; kept?: boolean };
+  return { id: r.id, sourceIds: r.sourceIds ?? [], kept: Boolean(r.kept) };
+}
+
+/** Makes a version the accepted one and writes its value into the tree. */
+export async function acceptAssertion(
+  assertionId: string,
+): Promise<{ id: string; previous: string | null; kept: boolean }> {
+  const { data, error } = await supabase().rpc("accept_assertion", {
+    assertion_id: assertionId,
+  });
+  fail(error);
+  const r = data as { id: string; previous?: string | null; kept?: boolean };
+  return { id: r.id, previous: r.previous ?? null, kept: Boolean(r.kept) };
+}
+
+/** Changes the member's own name in a tree; returns the name as saved. */
+export async function setMemberName(
+  treeId: string,
+  name: string,
+): Promise<string> {
+  const { data, error } = await supabase().rpc("set_member_name", {
+    tree: treeId,
+    new_name: name,
+  });
+  fail(error);
+  return data as string;
+}
+
+/** The package that `apply_import` takes; see docs/dev/functions.md. */
+export type ApplyPackage = {
+  format: "research" | "gedcom" | "csv" | "json";
+  fileName?: string;
+  case?: { id: string; title?: string };
+  baseExportedAt?: string;
+  people?: Record<string, unknown>[];
+  sources?: Record<string, unknown>[];
+  links?: Record<string, unknown>[];
+  facts?: Record<string, unknown>[];
+  removeVersions?: string[];
+  report?: unknown;
+};
+
+export type ImportDecision = {
+  /** Research package: the case and the id of the record in it. */
+  caseId?: string;
+  ref?: string;
+  /** Other formats: the person of the tree. */
+  personId?: string;
+  field: string;
+  valueHash: string;
+  decision: "keep" | "accept" | "skip" | "same" | "new" | "remove";
+};
+
+export type ApplyResult = {
+  importId: string;
+  counters: Record<string, number>;
+  refs: {
+    people: Record<string, string>;
+    sources: Record<string, string>;
+    links: Record<string, string>;
+    facts: Record<string, string>;
+  };
+};
+
+/** Writes an import in one transaction in the database: whole, or not at all. */
+export async function applyImport(
+  treeId: string,
+  pkg: ApplyPackage,
+  decisions: ImportDecision[] = [],
+): Promise<ApplyResult> {
+  const { data, error } = await supabase().rpc("apply_import", {
+    tree: treeId,
+    package: pkg,
+    decisions,
+  });
+  fail(error);
+  const r = data as Partial<ApplyResult>;
+  return {
+    importId: r.importId!,
+    counters: r.counters ?? {},
+    refs: {
+      people: r.refs?.people ?? {},
+      sources: r.refs?.sources ?? {},
+      links: r.refs?.links ?? {},
+      facts: r.refs?.facts ?? {},
+    },
+  };
+}
+
+export type RevertResult = {
+  importId: string;
+  counters: Record<string, Record<string, number>>;
+  /** Rows left as they are: changed after the import, or still in use. */
+  skipped: {
+    table: string;
+    id: string;
+    reason: "changed_after" | "has_dependents" | "error";
+    message?: string;
+  }[];
+};
+
+/** Takes an import back, whole; rows changed since are left and listed. */
+export async function revertImport(importId: string): Promise<RevertResult> {
+  const { data, error } = await supabase().rpc("revert_import", {
+    import_id: importId,
+  });
+  fail(error);
+  const r = data as Partial<RevertResult>;
+  return {
+    importId: r.importId ?? importId,
+    counters: r.counters ?? {},
+    skipped: r.skipped ?? [],
+  };
+}
+
+/** The imports of a tree, newest first. Editors and owners only. */
+export async function fetchImports(treeId: string): Promise<ImportRecord[]> {
+  const rows = await readPages<Rows[number]>((from, to) =>
+    supabase()
+      .from("imports")
+      .select("*")
+      .eq("tree_id", treeId)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, to),
+  );
+  return rows.map(importFromRow);
 }
 
 /**
- * Adds everything read from a file to the tree. If a step fails, the people
- * already added are removed again, so an import lands whole or not at all.
+ * The log of some rows (`change_log`), oldest first, for the history of a fact
+ * and for the author of a value that had none. Viewers may read it. Reads at
+ * most 500 rows of the newest changes of each table asked about.
  */
-export async function importTree(treeId: string, data: ImportData) {
-  const db = supabase();
-  // New ids are made here so that links can be saved without reading back.
-  const ids = new Map(data.people.map((p) => [p.ref, crypto.randomUUID()]));
-  const id = (ref: string) => ids.get(ref)!;
-  const added: string[] = [];
-  try {
-    for (const part of chunks(data.people, 500)) {
-      const rows = part.map((p) => ({
-        id: id(p.ref),
-        tree_id: treeId,
-        ...personColumns(p),
-      }));
-      const { error } = await db.from("people").insert(rows);
-      fail(error);
-      added.push(...rows.map((r) => r.id));
+export async function fetchHistory(
+  treeId: string,
+  refs: { table: "people" | "parent_links" | "partnerships" | "assertions"; id: string }[],
+): Promise<HistoryEntry[]> {
+  const tables = [...new Set(refs.map((r) => r.table))];
+  const out: HistoryEntry[] = [];
+  for (const table of tables) {
+    const ids = refs.filter((r) => r.table === table).map((r) => r.id);
+    const { data, error } = await supabase()
+      .from("change_log")
+      .select("*")
+      .eq("tree_id", treeId)
+      .eq("table_name", table)
+      .in("row_id", ids)
+      .order("id", { ascending: false })
+      .limit(500);
+    fail(error);
+    for (const r of (data ?? []) as Rows) {
+      out.push({
+        id: Number(r.id),
+        table: r.table_name,
+        rowId: r.row_id,
+        action: r.action,
+        changedAt: r.changed_at,
+        userId: r.user_id ?? undefined,
+        userName: r.user_name || undefined,
+        importId: r.import_id ?? undefined,
+        oldRow: r.old_row ?? undefined,
+        newRow: r.new_row ?? undefined,
+      });
     }
-    const links = data.parentLinks.map((l) => ({
-      tree_id: treeId,
-      child_id: id(l.child),
-      parent_id: id(l.parent),
-      kind: l.kind,
-    }));
-    for (const part of chunks(links, 500)) {
-      const { error } = await db.from("parent_links").insert(part);
-      fail(error);
-    }
-    const partnerships = data.partnerships.map((p) => {
-      const start = toColumns(p.start);
-      const end = toColumns(p.end);
-      return {
-        tree_id: treeId,
-        person_a: id(p.a),
-        person_b: id(p.b),
-        kind: p.kind,
-        start_date: start.date,
-        start_precision: start.precision,
-        start_date_original: start.original,
-        ended: Boolean(p.ended) || end.date !== null,
-        end_date: end.date,
-        end_precision: end.precision,
-        end_date_original: end.original,
-      };
-    });
-    for (const part of chunks(partnerships, 500)) {
-      const { error } = await db.from("partnerships").insert(part);
-      fail(error);
-    }
-  } catch (error) {
-    // Deleting a person also deletes their links.
-    for (const part of chunks(added, 100)) {
-      await db.from("people").delete().in("id", part);
-    }
-    throw error;
   }
+  return out.sort((a, b) => a.id - b.id);
 }
 
+/**
+ * Adds everything read from a file to the tree, through `apply_import`, so
+ * that it lands whole or not at all. Kept for callers that have no preview of
+ * their own; the import dialog builds its package and calls `applyImport`.
+ */
+export async function importTree(
+  treeId: string,
+  data: ImportData,
+  format: ApplyPackage["format"] = "json",
+  fileName?: string,
+): Promise<ApplyResult> {
+  const people = data.people.map(({ ref, ...create }) => ({ ref, create }));
+  const links = [
+    ...data.parentLinks.map((l, i) => ({
+      ref: `parent-${i}`,
+      type: "parent",
+      child: l.child,
+      parent: l.parent,
+      kind: l.kind,
+    })),
+    ...data.partnerships.map((p, i) => ({
+      ref: `partnership-${i}`,
+      type: "partnership",
+      a: p.a,
+      b: p.b,
+      kind: p.kind,
+      start: p.start,
+      end: p.end,
+      ended: Boolean(p.ended) || p.end !== undefined,
+    })),
+  ];
+  return applyImport(treeId, { format, fileName, people, links });
+}
 // ---------------------------------------------------------------------------
 // Sharing
 // ---------------------------------------------------------------------------

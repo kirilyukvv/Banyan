@@ -5,6 +5,7 @@ import type { Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ImportDialog } from "./ImportDialog";
+import { ImportHistory } from "./import/ImportHistory";
 import { ShareDialog } from "./ShareDialog";
 import { SignIn } from "./SignIn";
 import { type TreeEditor, TreeWorkspace } from "./TreeWorkspace";
@@ -22,7 +23,6 @@ import { Spinner } from "@/components/ui/spinner";
 import { fill, useHydrated, useLocale, useT } from "@/lib/i18n";
 import { exportJson } from "@/lib/export";
 import { assignFamilyColors } from "@/lib/families";
-import type { ImportData } from "@/lib/import";
 import {
   forgetInvite,
   keepInviteFromAddress,
@@ -38,10 +38,10 @@ import {
   deletePerson,
   fetchTree,
   fetchTrees,
-  importTree,
   removeParentLink,
   removePartnership,
   saveFamilyColors,
+  setMemberName,
   setPartnershipEnded,
   photosApi,
   removePersonFiles,
@@ -78,6 +78,7 @@ function SignedIn({ session }: { session: Session }) {
   const [failed, setFailed] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [importing, setImporting] = useState(false);
+  const [importHistory, setImportHistory] = useState(false);
   const [sharing, setSharing] = useState(false);
 
   const current = trees?.find((tree) => tree.id === pickedId) ?? trees?.[0];
@@ -268,19 +269,6 @@ function SignedIn({ session }: { session: Session }) {
     };
   }, [currentId, reload]);
 
-  const runImport = async (data: ImportData) => {
-    if (!current) return false;
-    try {
-      await importTree(current.id, data);
-      await reload();
-      toast.success(fill(t.importDone, { n: String(data.people.length) }));
-      return true;
-    } catch (error) {
-      toast.error(t.somethingWrong, { description: (error as Error).message });
-      return false;
-    }
-  };
-
   if (failed) {
     return (
       <Centered>
@@ -329,8 +317,29 @@ function SignedIn({ session }: { session: Session }) {
     <UserMenu
       email={email}
       trees={{ list: trees, currentId, onPick: pick, onCreate: create }}
+      member={
+        current && loaded?.id === current.id
+          ? {
+              name: loaded.data.memberNames?.[userId] ?? "",
+              onRename: async (name) => {
+                try {
+                  await setMemberName(current.id, name);
+                  await reload();
+                  toast.success(t.memberNameSaved);
+                } catch (error) {
+                  toast.error(t.somethingWrong, {
+                    description: (error as Error).message,
+                  });
+                }
+              },
+            }
+          : undefined
+      }
       onShare={share ? () => setSharing(true) : undefined}
       onImport={current && editor ? () => setImporting(true) : undefined}
+      onImportHistory={
+        current && editor ? () => setImportHistory(true) : undefined
+      }
       onExport={
         current && loaded?.id === current.id && loaded.data.people.length > 0
           ? exportTree
@@ -380,6 +389,7 @@ function SignedIn({ session }: { session: Session }) {
         // A different tree starts with nothing selected and no form open.
         key={current.id}
         tree={loaded.data}
+        treeId={current.id}
         editor={editor}
         photos={photos}
         actions={menu}
@@ -396,9 +406,20 @@ function SignedIn({ session }: { session: Session }) {
       <ImportDialog
         open={importing}
         onOpenChange={setImporting}
+        treeId={current.id}
         treeName={current.name}
-        onImport={runImport}
+        tree={loaded.data}
+        onApplied={reload}
       />
+      {editor && (
+        <ImportHistory
+          open={importHistory}
+          onOpenChange={setImportHistory}
+          treeId={current.id}
+          tree={loaded.data}
+          onChanged={reload}
+        />
+      )}
       {share && (
         <ShareDialog
           open={sharing}
@@ -418,6 +439,7 @@ function Sample({ onLeave }: { onLeave: () => void }) {
   return (
     <TreeWorkspace
       tree={tree}
+      treeId="sample"
       actions={<UserMenu />}
       notice={
         <>

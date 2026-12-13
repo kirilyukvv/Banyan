@@ -5,6 +5,7 @@ import { ThemeMenu } from "@/components/ThemeMenu";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ComponentGallery } from "./components";
+import { Reliability } from "./reliability";
 import { Colors, Radius, TimelineMarks, Typography } from "./tokens";
 
 export const metadata: Metadata = {
@@ -18,6 +19,7 @@ const sections = [
   { id: "typography", label: "Typography" },
   { id: "radius", label: "Radius" },
   { id: "timeline", label: "Timeline" },
+  { id: "reliability", label: "Reliability" },
   { id: "components", label: "Components" },
 ];
 
@@ -72,6 +74,7 @@ export default function DesignSystemPage() {
         <Typography />
         <Radius />
         <TimelineMarks />
+        <Reliability />
         <ComponentGallery />
       </div>
     </div>

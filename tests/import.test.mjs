@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-const { parseImport, parseDateText, decodeText } = await import("../src/lib/import.ts");
+const { parseImport, parseDateText, decodeText, isResearchPackage, readImport } = await import("../src/lib/import.ts");
 const Y = 2026;
 const read = (f) => decodeText(new Uint8Array(readFileSync(new URL("../public/samples/" + f, import.meta.url))));
 const by = (r, name) => r.data.people.find((p) => p.givenName === name);
@@ -113,4 +113,28 @@ const jsonDate = (birth) => parseImport("d.json", JSON.stringify({ people: [{ id
 assert.deepEqual(jsonDate({ year: 1890, month: 3, day: 12, original: "@#DJULIAN@ 12 MAR 1890" }), { year: 1890, month: 3, day: 12, original: "@#DJULIAN@ 12 MAR 1890" });
 assert.deepEqual(jsonDate({ year: 1891, original: "@#DJULIAN@ 12 MAR 1890" }), { year: 1891 });
 assert.deepEqual(jsonDate({ year: 1890, original: "sometime in spring" }), { year: 1890 });
+// A research package is recognized by its "format" and read by research-import.ts;
+// the three older formats come out as before, as normalized packages
+const research = readFileSync(new URL("../public/samples/banyan-research-sample.json", import.meta.url), "utf8");
+assert.equal(isResearchPackage(research), true);
+assert.equal(isResearchPackage("\uFEFF" + research), true);
+assert.equal(isResearchPackage(read("banyan-sample.json")), false);
+assert.equal(isResearchPackage(read("banyan-sample.csv")), false);
+assert.equal(isResearchPackage(read("banyan-sample.ged")), false);
+assert.equal(isResearchPackage('{"format":"other"}'), false);
+let pr = readImport("pack.json", research, { currentYear: Y });
+assert.ok(pr.ok);
+assert.equal(pr.package.format, "research");
+assert.equal(pr.package.case.id, "orlovy-2027");
+for (const [file, format] of [["banyan-sample.csv", "csv"], ["banyan-sample.ged", "gedcom"], ["banyan-sample.json", "json"]]) {
+  const plain = parseImport(file, read(file), Y);
+  const wrapped = readImport(file, read(file), { currentYear: Y });
+  assert.ok(plain.ok && wrapped.ok);
+  assert.equal(wrapped.package.format, format);
+  assert.equal(wrapped.package.people.length, plain.data.people.length);
+  assert.ok(wrapped.package.people.length >= 1);
+  assert.ok(wrapped.package.people.every((p) => p.kind === "new"));
+}
+// an empty file is refused the same way
+assert.deepEqual(readImport("x.json", "", { currentYear: Y }), { ok: false, error: "empty" });
 console.log("all import tests passed");

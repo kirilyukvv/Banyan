@@ -1,6 +1,7 @@
 import type { Relations } from "./layout.ts";
 import { patronymicFrom } from "./names.ts";
-import type { Person, TreeData } from "./types.ts";
+import { linkKey, validateAssertion } from "./reliability.ts";
+import type { Assertion, Person, TreeData } from "./types.ts";
 
 /** A mistake in the data, something not filled in, or an idea to improve it. */
 export type IssueLevel = "mistake" | "missing" | "suggestion";
@@ -21,7 +22,12 @@ export type IssueCode =
   | "addPatronymic"
   | "checkPatronymic"
   | "oneParent"
-  | "possibleDuplicate";
+  | "possibleDuplicate"
+  | "contradictedFact"
+  | "oneChain"
+  | "noSource"
+  | "unresolvedFact"
+  | "hypothesisFact";
 
 export type Issue = {
   level: IssueLevel;
@@ -50,6 +56,8 @@ export function findIssues(
   const kinds = new Map<string, number>();
   for (const link of tree.parentLinks) {
     if (link.kind !== "biological") continue;
+    // A hypothesis is drawn, but it is not a parent yet.
+    if (rel.hypothesisLinks.has(linkKey(link.childId, link.parentId))) continue;
     kinds.set(link.childId, (kinds.get(link.childId) ?? 0) + 1);
   }
   // People who share a name and a birth year are likely one person.
@@ -58,6 +66,15 @@ export function findIssues(
     if (!p.givenName.trim() || !p.surname.trim() || !p.birth) continue;
     const key = `${nameOf(p).toLowerCase()}|${p.birth.year}`;
     twins.set(key, [...(twins.get(key) ?? []), p]);
+  }
+
+  // Checks of statuses, by the person each fact belongs to.
+  const factIssues = new Map<string, Issue[]>();
+  for (const a of tree.assertions ?? []) {
+    if (!a.accepted) continue;
+    for (const [id, issue] of factProblems(a, tree)) {
+      factIssues.set(id, [...(factIssues.get(id) ?? []), issue]);
+    }
   }
 
   const result = new Map<string, Issue[]>();
@@ -125,7 +142,37 @@ export function findIssues(
     if ((twins.get(key)?.length ?? 0) > 1)
       add("suggestion", "possibleDuplicate");
 
+    found.push(...(factIssues.get(p.id) ?? []));
+
     if (found.length) result.set(p.id, found);
   }
   return result;
+}
+
+/** The people a fact is shown on: its person, the child, or both partners. */
+function owners(a: Assertion, tree: TreeData): string[] {
+  if ("person" in a.subject) return [a.subject.person];
+  if ("link" in a.subject) return [a.subject.link.childId];
+  const id = a.subject.partnership;
+  const p = tree.partnerships.find((x) => x.id === id);
+  return p ? [p.a, p.b] : [];
+}
+
+/** Status problems of one accepted version, with the person to show each on. */
+function factProblems(a: Assertion, tree: TreeData): [string, Issue][] {
+  const values = { field: a.field };
+  const issues: Issue[] = [];
+  if (a.status === "contradicted")
+    issues.push({ level: "mistake", code: "contradictedFact", values });
+  if (a.status === "unresolved")
+    issues.push({ level: "suggestion", code: "unresolvedFact", values });
+  if (a.status === "hypothesis")
+    issues.push({ level: "suggestion", code: "hypothesisFact", values });
+  const problem = validateAssertion(a, tree.sources);
+  if (problem === "oneChain")
+    issues.push({ level: "mistake", code: "oneChain", values });
+  else if (problem) issues.push({ level: "missing", code: "noSource", values });
+  return owners(a, tree).flatMap((id) =>
+    issues.map((i) => [id, i] as [string, Issue]),
+  );
 }

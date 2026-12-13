@@ -42,6 +42,8 @@ export type Person = {
   /** Where the profile picture is stored, and a temporary link to it. */
   avatar?: string;
   avatarUrl?: string;
+  /** ISO timestamp of the last change to the record; written into exports. */
+  updatedAt?: string;
 };
 
 export type ParentKind = "biological" | "adoptive" | "step";

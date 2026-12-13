@@ -19,6 +19,7 @@ const english: Section[] = [
     items: [
       "Your account: your email address and, if you sign in with a password, that password in hashed form. If you sign in with Google, Banyan receives your name, email address and profile picture from Google and nothing else.",
       "The family trees you create or are invited to: names, dates, places, notes, photos and how people are related.",
+      "In each tree you are a member of: the name you are shown under, and which entries you made and when.",
       "In your browser only: your language, theme and which tree you had open.",
     ],
   },
@@ -34,6 +35,7 @@ const english: Section[] = [
     title: "Who can see a tree",
     items: [
       "Only the people you invite with a link. The owner of a tree can see the email addresses of those who have access to it, and can remove them.",
+      "The names of members are visible to everyone with access to the tree: each fact shows the name of the member who entered it. A member's name starts as the name of their Google account, or the part of their email before the \"@\", and they can change it in the tree. Email addresses are visible to the owner only.",
     ],
   },
   {
@@ -50,6 +52,7 @@ const russian: Section[] = [
     items: [
       "Ваш аккаунт: адрес электронной почты и, если вы входите по паролю, пароль в хешированном виде. При входе через Google Banyan получает от Google ваше имя, адрес почты и фото профиля, и ничего больше.",
       "Семейные древа, которые вы создали или в которые вас пригласили: имена, даты, места, заметки, фотографии и родственные связи.",
+      "В каждом древе, где вы участник: имя, под которым вы показаны, и какие записи вы внесли и когда.",
       "Только в вашем браузере: язык, тему и последнее открытое древо.",
     ],
   },
@@ -65,6 +68,7 @@ const russian: Section[] = [
     title: "Кто видит древо",
     items: [
       "Только те, кого вы пригласили по ссылке. Владелец древа видит адреса почты тех, у кого есть доступ, и может его отозвать.",
+      "Имена участников видны всем, у кого есть доступ к древу: у каждого сведения показано имя участника, который его внёс. Сначала это имя аккаунта Google или часть адреса почты до знака «@»; участник может изменить его в древе. Адреса почты видны только владельцу.",
     ],
   },
   {

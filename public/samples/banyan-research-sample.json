@@ -1,0 +1,176 @@
+{
+  "format": "banyan-research",
+  "version": 1,
+  "case": {
+    "id": "orlovy-2027",
+    "title": "Орловы",
+    "generatedAt": "2027-03-20"
+  },
+  "base": {
+    "treeId": "00000000-0000-4000-8000-0000000000a1",
+    "exportedAt": "2027-03-01T09:00:00Z"
+  },
+  "people": [
+    { "ref": "P1", "banyanId": "00000000-0000-4000-8000-000000000001", "kind": "existing", "name": "Орлов Иван Петрович", "gender": "male", "living": false },
+    { "ref": "P2", "banyanId": "00000000-0000-4000-8000-000000000002", "kind": "existing", "name": "Орлова Мария Степановна", "gender": "female", "living": false },
+    { "ref": "P3", "banyanId": "00000000-0000-4000-8000-000000000003", "kind": "existing", "name": "Орлов Николай Иванович", "gender": "male", "living": false },
+    { "ref": "P4", "kind": "new", "givenName": "Анна", "patronymic": "Ивановна", "surname": "Орлова", "gender": "female", "living": false },
+    { "ref": "P5", "kind": "candidate", "name": "Орлов Пётр Ильич", "gender": "male", "living": false }
+  ],
+  "sources": [
+    {
+      "ref": "S1",
+      "title": "Метрическая книга церкви села Покровское, 1895, запись о рождении",
+      "kind": "archive",
+      "citation": "Вымышленный архив, ф. 12, оп. 3, д. 45, л. 17 об.",
+      "url": "https://example.org/archive/12-3-45",
+      "accessedOn": "2027-02-10",
+      "originality": "image",
+      "chain": "metric-1895-pokrovskoe",
+      "note": "Запись читается уверенно, дата по старому стилю."
+    },
+    {
+      "ref": "S2",
+      "title": "Выписка из той же метрической книги, выданная в 1921 году",
+      "kind": "archive",
+      "citation": "Вымышленный архив, ф. 12, оп. 3, д. 45",
+      "originality": "extract",
+      "chain": "metric-1895-pokrovskoe"
+    },
+    {
+      "ref": "S3",
+      "title": "Запись о смерти в книге ЗАГС города Калинин, 1995",
+      "kind": "archive",
+      "citation": "Вымышленный архив, ф. Р-7, оп. 1, д. 310, л. 52",
+      "originality": "original",
+      "chain": "zags-kalinin-1995"
+    },
+    {
+      "ref": "S4",
+      "title": "Некролог в газете «Вечерний Калинин», 12 мая 1995",
+      "kind": "publication",
+      "url": "https://example.org/press/1995-05-12",
+      "accessedOn": "2027-02-14",
+      "originality": "transcript",
+      "chain": "obituary-1995"
+    },
+    {
+      "ref": "S5",
+      "title": "Рассказ Сергея Орлова, внука, о бабушке Марии",
+      "kind": "family",
+      "informantName": "Сергей Николаевич Орлов",
+      "originality": "retelling",
+      "note": "Записано со слов, год назван по памяти."
+    }
+  ],
+  "facts": [
+    {
+      "ref": "F1",
+      "person": "P1",
+      "field": "birth.date",
+      "value": { "year": 1895, "month": 2, "day": 18, "original": "@#DJULIAN@ 18 FEB 1895" },
+      "asWritten": "18 февраля 1895 г. ст. ст.",
+      "status": "single-source",
+      "confidence": "high",
+      "rationale": "Метрическая запись и выписка из неё восходят к одному документу.",
+      "supports": ["S1", { "source": "S2", "quote": "родился 18 февраля 1895", "directness": "direct" }],
+      "baseValue": "около 1895"
+    },
+    {
+      "ref": "F2",
+      "person": "P1",
+      "field": "birth.place",
+      "value": "Покровское, Тверская губерния",
+      "status": "hypothesis",
+      "confidence": "low",
+      "rationale": "Назван приход метрической книги; родительский дом пока не найден.",
+      "supports": ["S1"]
+    },
+    {
+      "ref": "F3",
+      "person": "P2",
+      "field": "birth.date",
+      "value": "1901",
+      "asWritten": "года не помню, около 1901",
+      "status": "family-testimony",
+      "confidence": "low",
+      "supports": ["S5"],
+      "baseValue": "1899"
+    },
+    {
+      "ref": "F4",
+      "person": "P3",
+      "field": "death.place",
+      "value": "Калинин",
+      "status": "corroborated",
+      "confidence": "high",
+      "rationale": "Запись ЗАГС и некролог независимы друг от друга.",
+      "supports": ["S3", "S4"]
+    },
+    {
+      "ref": "F5",
+      "person": "P3",
+      "field": "death.date",
+      "value": "1995",
+      "status": "single-source",
+      "supports": ["S3"],
+      "baseValue": "1995"
+    },
+    {
+      "ref": "F6",
+      "person": "P3",
+      "field": "residence",
+      "value": "Калинин",
+      "status": "single-source",
+      "supports": ["S4"]
+    },
+    {
+      "ref": "F7",
+      "person": "P4",
+      "field": "birth.date",
+      "value": "1924",
+      "status": "family-testimony",
+      "supports": ["S5"]
+    },
+    {
+      "ref": "F8",
+      "person": "P3",
+      "field": "other",
+      "value": { "title": "Служба", "text": "Служил связистом", "date": "1943", "place": "Западный фронт" },
+      "status": "single-source",
+      "supports": ["S4"]
+    }
+  ],
+  "links": [
+    {
+      "ref": "L1",
+      "type": "parent",
+      "parent": "P5",
+      "child": "P1",
+      "kind": "biological",
+      "status": "hypothesis",
+      "confidence": "low",
+      "rationale": "Отчество совпадает, в метрической записи имя отца не названо полностью.",
+      "sources": ["S1"]
+    },
+    {
+      "ref": "L2",
+      "type": "parent",
+      "parent": "P1",
+      "child": "P4",
+      "kind": "biological",
+      "status": "family-testimony",
+      "sources": ["S5"]
+    },
+    {
+      "ref": "L3",
+      "type": "partnership",
+      "a": "P1",
+      "b": "P2",
+      "kind": "married",
+      "start": "1920",
+      "status": "single-source",
+      "sources": ["S2"]
+    }
+  ]
+}

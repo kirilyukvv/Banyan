@@ -77,6 +77,7 @@ export function TreeWorkspace(props: React.ComponentProps<typeof Workspace>) {
 
 function Workspace({
   tree,
+  treeId,
   editor,
   photos,
   title,
@@ -85,6 +86,8 @@ function Workspace({
   notice,
 }: {
   tree: TreeData;
+  /** Keys what the app remembers about this tree, such as the timeline's color mode. */
+  treeId: string;
   /** Left out when the tree is read-only. */
   editor?: TreeEditor;
   /** Photos of the people; left out where there is nowhere to keep them. */
@@ -202,6 +205,8 @@ function Workspace({
                 layout={layout}
                 relations={relations}
                 partnerships={tree.partnerships}
+                tree={tree}
+                treeId={treeId}
                 selectedId={selectedId}
                 onSelect={setSelectedId}
               />

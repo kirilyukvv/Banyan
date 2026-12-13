@@ -19,3 +19,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 ## Design system
 
 Read `DESIGN.md` before writing or changing interface code. Build screens from the components in `src/components/ui` and the tokens in `src/app/globals.css`; never write a raw color in a component. After a change, check `/design-system` and the screen you touched in light and dark.
+
+## Documentation
+
+The documentation is part of the product: pages for users in `docs/user/{en,ru}/`, pages for developers in `docs/dev/`, `docs/IMPORT.md` and `docs/RESEARCH-IMPORT.md`; the site builds them into `/docs/` (see `docs/dev/overview.md`).
+
+A change to a migration, a database function, a status or a file format ships with the docs change in the same commit: `docs/dev/data-model.md` and `docs/dev/functions.md` for the database, `docs/user/` (both languages) for statuses, checks and import kinds, and the file format pages for formats. `npm test` fails when a table or function in `supabase/migrations/` is not described (`tests/migrations.test.mjs`) and when a hint in `src/lib/help.ts` has no page or anchor (`tests/docs.test.mjs`).

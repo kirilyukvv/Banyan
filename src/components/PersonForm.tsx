@@ -1,10 +1,19 @@
 "use client";
 
 import { CalendarIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { DropdownProps } from "react-day-picker";
 import { enUS, ru } from "react-day-picker/locale";
 import { CityField } from "./CityField";
+import {
+  EMPTY_DRAFT,
+  FactBlock,
+  type FactDraft,
+  effectiveConfidence,
+  effectiveRationale,
+  effectiveStatus,
+  isTouched,
+} from "./FactFields";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -68,9 +77,26 @@ import {
   useLocale,
   useT,
 } from "@/lib/i18n";
+import {
+  type FactChange,
+  citationOf,
+  factValueKey,
+  hasAssessment,
+  linkCitation,
+  statusProblem,
+} from "@/lib/facts";
 import { suggestRelative } from "@/lib/names";
+import { acceptedAssertion } from "@/lib/reliability";
 import type { PersonDraft } from "@/lib/supabase/data";
-import type { FuzzyDate, Gender, Person, Place } from "@/lib/types";
+import type {
+  AssertionField,
+  AssertionValue,
+  FuzzyDate,
+  Gender,
+  Person,
+  Place,
+  TreeData,
+} from "@/lib/types";
 
 export type Relation = "parent" | "partner" | "child" | "sibling";
 
@@ -86,9 +112,25 @@ export type RelativeChoice = {
   draft?: PersonDraft;
   otherParentId?: string;
   partnershipStart?: FuzzyDate;
+  /** Statuses and sources entered for the new person's facts. */
+  facts?: FactChange[];
 };
 
-type DateText = { text: string; approx: boolean };
+export type DateText = { text: string; approx: boolean };
+
+/** The facts of a person that carry a status and have a place in the form. */
+const FACT_FIELDS = [
+  "givenName",
+  "patronymic",
+  "surname",
+  "maidenName",
+  "birth",
+  "birthPlace",
+  "death",
+  "deathPlace",
+  "residence",
+] as const satisfies readonly AssertionField[];
+type FactField = (typeof FACT_FIELDS)[number];
 
 const NEW = "new";
 const NONE = "none";
@@ -99,7 +141,7 @@ const FIRST_YEAR = 1800;
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** 16.04.1962, 04.1962 or 1962: as much of the date as is known. */
-function dateText(d: FuzzyDate | undefined): DateText {
+export function dateText(d: FuzzyDate | undefined): DateText {
   const parts = d
     ? [d.month && d.day && pad(d.day), d.month && pad(d.month), d.year]
     : [];
@@ -224,7 +266,7 @@ function CalendarDropdown({
 }
 
 /** Reads a typed date. Returns a message when it does not add up. */
-function parseDate(
+export function parseDate(
   text: DateText,
   t: Dict,
 ): { date?: FuzzyDate; error?: string } {
@@ -270,7 +312,7 @@ function isBefore(a: FuzzyDate, b: FuzzyDate): boolean {
   return a.month < b.month;
 }
 
-function DateFields({
+export function DateFields({
   label,
   value,
   onChange,
@@ -396,6 +438,8 @@ function titleFor(target: FormTarget, t: Dict): string {
 function FormBody({
   target,
   people,
+  tree,
+  me,
   partnerIds,
   otherParentId,
   excludedIds,
@@ -423,6 +467,7 @@ function FormBody({
     editing?.gender ?? "unknown",
   );
   const [birthPlace, setBirthPlace] = useState(editing?.birthPlace ?? "");
+  const [deathPlace, setDeathPlace] = useState(editing?.deathPlace ?? "");
   const [residenceChoice, setResidenceChoice] = useState<Place | undefined>(
     editing?.residence,
   );
@@ -444,6 +489,9 @@ function FormBody({
   const [startYear, setStartYear] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [facts, setFacts] = useState<Partial<Record<FactField, FactDraft>>>({});
+  const refCount = useRef(0);
+  const makeRef = () => `new:${++refCount.current}`;
 
   // A date read from a source keeps the source's record until the date is
   // changed to something the record does not say.
@@ -514,6 +562,133 @@ function FormBody({
     { value: "male", label: t.genderMale },
   ];
 
+  // Statuses and sources of the facts. They need the tree's sources, so a
+  // form opened without the tree has none.
+  const factsOn = tree !== undefined;
+  const acceptedOf = (field: FactField) =>
+    editing && tree
+      ? acceptedAssertion(tree, { person: editing.id }, field)
+      : undefined;
+  const originalOf = (field: FactField): AssertionValue | undefined => {
+    if (!editing) return undefined;
+    const text = (s: string | undefined) => s?.trim() || undefined;
+    return {
+      givenName: text(editing.givenName),
+      patronymic: text(editing.patronymic),
+      surname: text(editing.surname),
+      maidenName: text(editing.maidenName),
+      birth: editing.birth,
+      birthPlace: text(editing.birthPlace),
+      death: editing.living ? undefined : editing.death,
+      deathPlace: editing.living ? undefined : text(editing.deathPlace),
+      residence: editing.residence,
+    }[field];
+  };
+  const currentOf = (field: FactField): AssertionValue => {
+    const text = (s: string) => s.trim() || null;
+    switch (field) {
+      case "givenName":
+        return text(givenName);
+      case "patronymic":
+        return text(patronymic);
+      case "surname":
+        return text(surname);
+      case "maidenName":
+        return text(maidenName);
+      case "birth":
+        return fromSource(birth, editing?.birth) ?? null;
+      case "birthPlace":
+        return text(birthPlace);
+      case "death":
+        return living ? null : (fromSource(death, editing?.death) ?? null);
+      case "deathPlace":
+        return living ? null : text(deathPlace);
+      case "residence":
+        return residence ?? null;
+    }
+  };
+  const changedOf = (field: FactField) =>
+    Boolean(editing) &&
+    factValueKey(currentOf(field)) !== factValueKey(originalOf(field));
+  const factBlock = (field: FactField, label: string) => {
+    if (!factsOn || existing || currentOf(field) === null) return null;
+    return (
+      <FactBlock
+        label={label}
+        accepted={acceptedOf(field)}
+        valueChanged={changedOf(field)}
+        draft={facts[field] ?? EMPTY_DRAFT}
+        onChange={(next) => setFacts((f) => ({ ...f, [field]: next }))}
+        sources={tree.sources ?? []}
+        members={tree.memberNames ?? {}}
+        me={me}
+        makeRef={makeRef}
+        error={errors[`fact:${field}`]}
+      />
+    );
+  };
+
+  /** The changes to statuses and sources, or the first problem of each. */
+  const collectFacts = (found: Record<string, string>): FactChange[] => {
+    if (!factsOn) return [];
+    const problems = {
+      noSource: t.factError_noSource,
+      oneChain: t.factError_oneChain,
+      noFamilySource: t.factError_noFamilySource,
+    };
+    const changes: FactChange[] = [];
+    for (const field of FACT_FIELDS) {
+      const value = currentOf(field);
+      if (value === null) continue;
+      const draft = facts[field] ?? EMPTY_DRAFT;
+      const acc = acceptedOf(field);
+      const changed = changedOf(field);
+      const status = effectiveStatus(draft, acc, changed);
+      const kept = changed ? [] : (acc?.sources ?? []);
+      const problem = statusProblem(status, kept, draft.citations, tree.sources);
+      if (problem) {
+        found[`fact:${field}`] = problems[problem];
+        continue;
+      }
+      const confidence = effectiveConfidence(draft, acc, changed);
+      const rationale = effectiveRationale(draft, acc, changed);
+      const assessed = hasAssessment({
+        status,
+        citations: draft.citations.length,
+        rationale,
+        confidence: confidence ?? undefined,
+      });
+      const base = {
+        field,
+        value,
+        status,
+        confidence,
+        rationale: rationale.trim() || null,
+      };
+      const links = draft.citations.map(citationOf);
+      if (!changed) {
+        // The same value: change the version it has, if the form touched it.
+        if (!isTouched(draft)) continue;
+        changes.push(
+          acc
+            ? { ...base, versionId: acc.id, sources: [...kept.map(linkCitation), ...links] }
+            : { ...base, sources: links },
+        );
+      } else {
+        // A new value. The old one stays a version when it had anything to
+        // lose; a plain one is rewritten by the database.
+        const plain =
+          !acc ||
+          (acc.sources.length === 0 &&
+            acc.status === "unassessed" &&
+            !acc.rationale);
+        if (!assessed && plain) continue;
+        changes.push({ ...base, sources: links });
+      }
+    }
+    return changes;
+  };
+
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     const found: Record<string, string> = {};
@@ -538,12 +713,14 @@ function FormBody({
         gender,
         birth: b.date && fromSource(birth, editing?.birth),
         birthPlace,
+        deathPlace: living ? "" : deathPlace,
         residence,
         living,
         death: d.date && fromSource(death, editing?.death),
         notes,
       };
     }
+    const changes = existing ? [] : collectFacts(found);
 
     let partnershipStart: FuzzyDate | undefined;
     if (relative?.relation === "partner" && startYear.trim()) {
@@ -565,8 +742,9 @@ function FormBody({
               ? otherParent
               : undefined,
           partnershipStart,
+          facts: changes,
         })
-      : await onSave(editing?.id ?? null, draft!);
+      : await onSave(editing?.id ?? null, draft!, changes);
     setBusy(false);
     if (ok) onClose();
   };
@@ -636,16 +814,20 @@ function FormBody({
                   autoComplete="off"
                 />
                 {errors.name && <FieldError>{errors.name}</FieldError>}
+                {factBlock("givenName", t.givenName)}
               </Field>
               {text("patronymic", t.patronymic, patronymic, setPatronymic, {
                 autoComplete: "off",
               })}
+              {factBlock("patronymic", t.patronymic)}
               {text("surname", t.surname, surname, setSurname, {
                 autoComplete: "off",
               })}
+              {factBlock("surname", t.surname)}
               {text("maiden", t.maidenName, maidenName, setMaidenName, {
                 autoComplete: "off",
               })}
+              {factBlock("maidenName", t.maidenName)}
               <Field>
                 <FieldTitle id={`${id}-gender-label`}>{t.gender}</FieldTitle>
                 <ToggleGroup
@@ -677,6 +859,7 @@ function FormBody({
                 error={errors.birth}
                 source={sourceOf(birth, editing?.birth)}
               />
+              {factBlock("birth", t.birthDate)}
               <Field orientation="horizontal">
                 <Switch
                   id={`${id}-living`}
@@ -694,8 +877,16 @@ function FormBody({
                   source={sourceOf(death, editing?.death)}
                 />
               )}
+              {!living && factBlock("death", t.deathDate)}
               {text("place", t.birthPlace, birthPlace, setBirthPlace)}
+              {factBlock("birthPlace", t.birthPlace)}
+              {!living &&
+                text("death-place", t.deathPlace, deathPlace, setDeathPlace, {
+                  autoComplete: "off",
+                })}
+              {!living && factBlock("deathPlace", t.deathPlace)}
               <CityField value={residence} onChange={setResidence} />
+              {factBlock("residence", t.columnCity)}
               <Field>
                 <FieldLabel htmlFor={`${id}-notes`}>{t.notes}</FieldLabel>
                 <Textarea
@@ -811,8 +1002,20 @@ type PersonFormProps = {
   otherParentId?: string;
   /** People who cannot be picked as the relative, such as the person themself. */
   excludedIds: string[];
+  /**
+   * The tree, for the versions and sources of the facts. Without it the form
+   * has no status controls.
+   */
+  tree?: TreeData;
+  /** The signed-in member: the default of "Who told" in a source. */
+  me?: { id: string; name: string };
   /** Each handler resolves to false when saving failed and the form stays open. */
-  onSave: (id: string | null, draft: PersonDraft) => Promise<boolean>;
+  onSave: (
+    id: string | null,
+    draft: PersonDraft,
+    /** Statuses and sources of the facts; write them before the person. */
+    facts: FactChange[],
+  ) => Promise<boolean>;
   onSaveRelative: (
     of: Person,
     relation: Relation,
