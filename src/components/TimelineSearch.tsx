@@ -2,7 +2,7 @@
 
 import { SearchIcon } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useFamilyColors } from "./FamilyColors";
+import { PersonOption } from "./PersonOption";
 import {
   Combobox,
   ComboboxContent,
@@ -12,7 +12,7 @@ import {
   ComboboxList,
 } from "@/components/ui/combobox";
 import { InputGroupAddon } from "@/components/ui/input-group";
-import { fullName, lifespan, maidenOf, useLocale, useT } from "@/lib/i18n";
+import { fullName, useLocale, useT } from "@/lib/i18n";
 import { searchPeople } from "@/lib/search";
 import type { Person } from "@/lib/types";
 
@@ -34,7 +34,6 @@ export function TimelineSearch({
 }) {
   const t = useT();
   const locale = useLocale();
-  const familyOf = useFamilyColors();
   const [query, setQuery] = useState("");
   const byId = useMemo(
     () => new Map(people.map((p) => [p.id, p])),
@@ -79,32 +78,9 @@ export function TimelineSearch({
           {(id: string) => {
             const p = byId.get(id);
             if (!p) return null;
-            const family = familyOf(p);
-            const maiden = maidenOf(p);
             return (
               <ComboboxItem key={id} value={id} className="items-start py-1.5">
-                {family !== undefined ? (
-                  // The family's color; the surname beside it says the same.
-                  <span
-                    data-family={family}
-                    aria-hidden="true"
-                    className="mt-1.5 size-2.5 shrink-0 rounded-full bg-family"
-                  />
-                ) : (
-                  <span aria-hidden="true" className="size-2.5 shrink-0" />
-                )}
-                <span className="min-w-0 flex-1">
-                  {fullName(p) || t.unnamed}
-                  {maiden && (
-                    <span className="text-muted-foreground">
-                      {" "}
-                      ({t.nee} {maiden})
-                    </span>
-                  )}
-                </span>
-                <span className="shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums">
-                  {lifespan(p)}
-                </span>
+                <PersonOption person={p} />
               </ComboboxItem>
             );
           }}
