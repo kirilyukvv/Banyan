@@ -260,7 +260,7 @@ export function UserMenu({
                 )}
                 {onImport && (
                   <DropdownMenuItem onClick={onImport}>
-                    <UploadIcon />
+                    <DownloadIcon />
                     {t.importData}
                   </DropdownMenuItem>
                 )}
@@ -272,7 +272,7 @@ export function UserMenu({
                 )}
                 {onExport && (
                   <DropdownMenuItem onClick={onExport}>
-                    <DownloadIcon />
+                    <UploadIcon />
                     {t.exportData}
                   </DropdownMenuItem>
                 )}

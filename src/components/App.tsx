@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlertIcon, UploadIcon } from "lucide-react";
+import { CircleAlertIcon, DownloadIcon } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -396,7 +396,7 @@ function SignedIn({ session }: { session: Session }) {
         emptyActions={
           editor && (
             <Button variant="outline" onClick={() => setImporting(true)}>
-              <UploadIcon data-icon="inline-start" />
+              <DownloadIcon data-icon="inline-start" />
               {t.importFromFile}
             </Button>
           )
