@@ -18,6 +18,7 @@ that `node --experimental-strip-types` can run them.
 | `reliability.ts` | The status scale, a person's overall mark, the rules a status must obey, whether two values agree |
 | `help.ts` | The list of hints, and the names and short texts of the seven statuses |
 | `checks.ts` | The mistakes, gaps and suggestions of the People tab |
+| `birthdays.ts` | The Birthdays tab: next birthdays, Old Style days moved to New Style, who counts as living |
 | `layout.ts` | A tree turned into timeline rows; estimating years from relatives |
 | `facts.ts` | Helpers of the card and the form: how a version got in, the history of a fact |
 | `import.ts` | Reading GEDCOM, CSV and JSON |

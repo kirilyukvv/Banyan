@@ -31,14 +31,17 @@ export function Header({
         aria-label={t.view}
         className="order-last col-span-full w-full sm:order-none sm:col-span-1 sm:w-fit"
       >
-        <TabsTrigger value="timeline" className="px-3">
+        <TabsTrigger value="timeline" className="px-1.5 sm:px-3">
           {t.timeline}
         </TabsTrigger>
-        <TabsTrigger value="people" className="px-3">
+        <TabsTrigger value="people" className="px-1.5 sm:px-3">
           {t.people}
         </TabsTrigger>
-        <TabsTrigger value="map" className="px-3">
+        <TabsTrigger value="map" className="px-1.5 sm:px-3">
           {t.map}
+        </TabsTrigger>
+        <TabsTrigger value="birthdays" className="px-1.5 sm:px-3">
+          {t.birthdays}
         </TabsTrigger>
       </TabsList>
       <div className="flex items-center justify-end gap-1">{actions}</div>

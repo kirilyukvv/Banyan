@@ -2,6 +2,7 @@
 
 import { UserPlusIcon, UsersIcon } from "lucide-react";
 import { lazy, Suspense, useMemo, useState } from "react";
+import { BirthdaysView } from "./BirthdaysView";
 import { FamilyColorsProvider } from "./FamilyColors";
 import { Header } from "./Header";
 import { PeopleList } from "./PeopleList";
@@ -35,7 +36,7 @@ const MapView = lazy(() =>
   import("./MapView").then((m) => ({ default: m.MapView })),
 );
 
-type ViewId = "timeline" | "people" | "map";
+type ViewId = "timeline" | "people" | "map" | "birthdays";
 
 /**
  * Changes a person with edit rights can make. Saving resolves to the saved
@@ -237,6 +238,13 @@ function Workspace({
                   onSelect={setSelectedId}
                 />
               </Suspense>
+            </TabsContent>
+            <TabsContent value="birthdays" className="flex min-h-0 min-w-0">
+              <BirthdaysView
+                people={tree.people}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+              />
             </TabsContent>
           </>
         )}
