@@ -20,7 +20,7 @@ tab shows those cities on a plain world map of country outlines (Mercator, like 
 dragged but does not zoom, and cities too close to draw apart share one dot.
 
 The Birthdays tab lists the birthdays of the next 30 days, then the year month
-by month from the current one. "Living" (the default) hides people who have
+by month from the current one. "Actual" (the default) hides people who have
 died; "Everyone" shows them too, with the years they lived. A birthday needs a
 day and a month of birth; an Old Style date is shown on its New Style day.
 

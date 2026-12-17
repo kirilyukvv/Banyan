@@ -36,7 +36,7 @@ const SOON_DAYS = 30;
 
 /**
  * The Birthdays tab: the birthdays of the next month, then the year month by
- * month from the current one. "Living" hides people who have died.
+ * month from the current one. "Actual" hides people who have died.
  */
 export function BirthdaysView({
   people,
