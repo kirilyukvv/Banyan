@@ -19,6 +19,11 @@ Each person can have a city of residence, found by name in the form. The Map
 tab shows those cities on a plain world map of country outlines (Mercator, like the usual web maps); it can be
 dragged but does not zoom, and cities too close to draw apart share one dot.
 
+The Birthdays tab lists the birthdays of the next 30 days, then the year month
+by month from the current one. "Living" (the default) hides people who have
+died; "Everyone" shows them too, with the years they lived. A birthday needs a
+day and a month of birth; an Old Style date is shown on its New Style day.
+
 When a relative is added from someone's card, the form starts with what the
 link implies: the family name (in its male or female form), a Russian
 patronymic from the father's name, and for a partner the gender and city.
@@ -117,6 +122,7 @@ Add a component with `npx shadcn@latest add <name>`.
 - `src/lib/import.ts`: reading GEDCOM, CSV and JSON files; `npm test` checks it.
 - `src/components/TimelineChart.tsx`: the pan-and-zoom timeline chart.
 - `src/components/MapView.tsx`: the Map tab, loaded when it is first opened.
+- `src/components/BirthdaysView.tsx`, `src/lib/birthdays.ts`: the Birthdays tab; `npm test` checks the dates.
 - `src/lib/geocode.ts`: city search through the Open-Meteo geocoding service.
 - `supabase/migrations/`: database tables, functions and access rules
   (viewer, editor and owner roles per tree); described in `docs/dev/`.
